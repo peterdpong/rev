@@ -19,6 +19,7 @@ mod branch_comparison;
 mod command_palette;
 mod commits;
 mod continuous;
+mod projects;
 use commits::CommitPicker;
 mod controls;
 mod diff_view;
@@ -43,6 +44,8 @@ gpui_kit::actions!(
         ClosePopover,
         Submit,
         ToggleSidebar,
+        NextTab,
+        PreviousTab,
         NextFile,
         PreviousFile,
         MarkViewed,
@@ -70,6 +73,8 @@ fn bind_shortcuts(cx: &mut App) {
         KeyBinding::new("cmd-o", OpenProject, Some("Sift")),
         KeyBinding::new("cmd-r", Refresh, Some("Sift")),
         KeyBinding::new("cmd-b", ToggleSidebar, Some("Sift")),
+        KeyBinding::new("alt-tab", NextTab, Some("Sift")),
+        KeyBinding::new("alt-shift-tab", PreviousTab, Some("Sift")),
         KeyBinding::new("alt-down", NextFile, Some("Sift")),
         KeyBinding::new("alt-up", PreviousFile, Some("Sift")),
         KeyBinding::new("cmd-shift-v", MarkViewed, Some("Sift")),
