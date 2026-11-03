@@ -1,3 +1,4 @@
+use crate::diff::{DiffLineRange, DiffSide};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -205,6 +206,167 @@ impl Review {
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct ReviewState {
     pub viewed: HashMap<String, String>,
+    #[serde(default)]
+    pub comments: Vec<Comment>,
+    #[serde(default)]
+    pub threads: Vec<ReviewThread>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Selection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
+    pub path: String,
+    pub side: String,
+    pub start: usize,
+    pub end: usize,
+}
+
+impl Selection {
+    pub fn from_range(range: &DiffLineRange) -> Option<Self> {
+        if range.side() != range.end_side() {
+            return None;
+        }
+        Some(Self {
+            scope: None,
+            path: range.path().to_string(),
+            side: match range.side() {
+                DiffSide::Original => "deletions",
+                DiffSide::Modified => "additions",
+            }
+            .into(),
+            start: range.start().min(range.end()),
+            end: range.start().max(range.end()),
+        })
+    }
+
+    pub fn file(path: impl Into<String>) -> Self {
+        Self {
+            scope: Some("file".into()),
+            path: path.into(),
+            side: "additions".into(),
+            start: 0,
+            end: 0,
+        }
+    }
+
+    pub fn is_lines(&self) -> bool {
+        self.scope.as_deref().is_none_or(|scope| scope == "lines") && self.start > 0
+    }
+
+    pub fn diff_side(&self) -> DiffSide {
+        if self.side == "deletions" {
+            DiffSide::Original
+        } else {
+            DiffSide::Modified
+        }
+    }
+
+    pub fn label(&self) -> String {
+        match self.scope.as_deref() {
+            Some("review") => "Entire review".into(),
+            Some("file") => self.path.clone(),
+            _ => format!("{}:{}–{} · {}", self.path, self.start, self.end, self.side),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Comment {
+    #[serde(flatten)]
+    pub selection: Selection,
+    pub id: String,
+    pub body: String,
+    pub status: String,
+    pub digest: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Provider {
+    pub id: String,
+    pub available: bool,
+}
+
+impl Provider {
+    pub fn label(id: &str) -> &'static str {
+        if id == "claude" {
+            "Claude Code"
+        } else {
+            "Codex"
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct AgentEvent {
+    pub kind: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct AgentApproval {
+    pub id: String,
+    pub title: String,
+    pub detail: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct AgentWorktree {
+    pub path: String,
+    pub branch: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentRun {
+    pub id: String,
+    pub status: String,
+    pub mode: String,
+    pub events: Vec<AgentEvent>,
+    #[serde(default)]
+    pub approvals: Vec<AgentApproval>,
+    #[serde(default)]
+    pub scope_key: String,
+    #[serde(default)]
+    pub thread: Option<ReviewThread>,
+    #[serde(default)]
+    pub worktree: Option<AgentWorktree>,
+}
+
+impl AgentRun {
+    pub fn is_active(&self) -> bool {
+        matches!(self.status.as_str(), "running" | "queued")
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewThread {
+    pub id: String,
+    #[serde(default)]
+    pub archived: bool,
+    pub kind: String,
+    pub body: String,
+    pub selection: Option<Selection>,
+    pub digest: Option<String>,
+    pub head_sha: String,
+    pub merge_base: String,
+    pub updated_at: String,
+    pub comment_ids: Vec<String>,
+    #[serde(default)]
+    pub changes: Vec<Comment>,
+    pub turns: Vec<ThreadTurn>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct ThreadTurn {
+    pub id: String,
+    pub question: String,
+    pub provider: String,
+    pub status: String,
+    pub events: Vec<AgentEvent>,
+    #[serde(default)]
+    pub worktree: Option<AgentWorktree>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -257,6 +419,38 @@ pub struct WorkingReview {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn review_state_reads_comments_and_threads_from_the_host() {
+        let state: ReviewState = serde_json::from_value(serde_json::json!({
+            "viewed": { "a.rs": "digest" },
+            "comments": [{
+                "scope": "lines", "path": "a.rs", "side": "deletions", "start": 2, "end": 4,
+                "id": "c1", "body": "Rename this", "headSha": "h", "mergeBase": "m",
+                "digest": "digest", "createdAt": "now", "status": "queued"
+            }],
+            "threads": [{
+                "id": "t1", "kind": "question", "body": "Why?", "headSha": "h", "mergeBase": "m",
+                "createdAt": "now", "updatedAt": "now", "commentIds": [],
+                "turns": [{
+                    "id": "r1", "question": "Why?", "provider": "codex", "startedAt": "now",
+                    "status": "completed", "events": [{ "kind": "message", "text": "Because" }]
+                }]
+            }]
+        }))
+        .unwrap();
+        let comment = &state.comments[0];
+        assert_eq!(comment.selection.diff_side(), DiffSide::Original);
+        assert_eq!(comment.selection.label(), "a.rs:2–4 · deletions");
+        assert!(comment.selection.is_lines());
+        assert_eq!(state.threads[0].turns[0].events[0].text, "Because");
+        assert!(!state.threads[0].archived);
+
+        let viewer_only: ReviewState =
+            serde_json::from_value(serde_json::json!({ "viewed": {} })).unwrap();
+        assert!(viewer_only.comments.is_empty() && viewer_only.threads.is_empty());
+        assert!(!Selection::file("a.rs").is_lines());
+    }
 
     #[test]
     fn pull_request_status_follows_state_and_draft() {
