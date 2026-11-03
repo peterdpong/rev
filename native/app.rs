@@ -19,6 +19,7 @@ mod branch_comparison;
 mod command_palette;
 mod commits;
 mod continuous;
+mod navigation;
 mod projects;
 use commits::CommitPicker;
 mod controls;
@@ -46,6 +47,8 @@ gpui_kit::actions!(
         ToggleSidebar,
         NextTab,
         PreviousTab,
+        GoBack,
+        GoForward,
         NextFile,
         PreviousFile,
         MarkViewed,
@@ -75,6 +78,8 @@ fn bind_shortcuts(cx: &mut App) {
         KeyBinding::new("cmd-b", ToggleSidebar, Some("Sift")),
         KeyBinding::new("alt-tab", NextTab, Some("Sift")),
         KeyBinding::new("alt-shift-tab", PreviousTab, Some("Sift")),
+        KeyBinding::new("cmd-[", GoBack, Some("Sift")),
+        KeyBinding::new("cmd-]", GoForward, Some("Sift")),
         KeyBinding::new("alt-down", NextFile, Some("Sift")),
         KeyBinding::new("alt-up", PreviousFile, Some("Sift")),
         KeyBinding::new("cmd-shift-v", MarkViewed, Some("Sift")),
@@ -96,6 +101,7 @@ pub struct Sift {
     settings_open: bool,
     settings_focus: FocusHandle,
     settings_section: settings_modal::SettingsSection,
+    navigation: navigation::Navigation,
     sidebar_collapsed: bool,
     sidebar_focus: FocusHandle,
     review: Option<Review>,
@@ -175,6 +181,7 @@ impl Sift {
             settings_open: false,
             settings_focus: cx.focus_handle(),
             settings_section: Default::default(),
+            navigation: navigation::Navigation::default(),
             sidebar_collapsed: false,
             sidebar_focus: cx.focus_handle(),
             review: None,
@@ -330,6 +337,9 @@ impl Sift {
         }
 
         let request = request.for_tab();
+        let previous = self.navigation_location(cx);
+        let travel = self.navigation.travel.take();
+
         self.loading = true;
         self.patch_loading = false;
         self.error = None;
@@ -390,10 +400,17 @@ impl Sift {
 
                 // Open the requested file, else the tab's last file, if it's still in the
                 // review. Otherwise open the first file.
-                let previous = file.or_else(|| this.workspace.active_tab()?.file.clone());
-                let selected = previous
+                let previous_file = file.or_else(|| this.workspace.active_tab()?.file.clone());
+                let selected = previous_file
                     .filter(|path| review.files.iter().any(|f| &f.path == path))
                     .or_else(|| review.files.first().map(|f| f.path.clone()));
+
+                this.navigation.loaded(
+                    previous,
+                    this.workspace.active_tab().map(|tab| tab.request.clone()).unwrap_or_else(|| review.request.clone()),
+                    &review.scope_key,
+                    travel,
+                );
 
                 // Show the new review with no diff until the selected file loads.
                 this.state = state;

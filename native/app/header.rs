@@ -363,6 +363,44 @@ impl Sift {
                                 .on_click(|_, _, cx| cx.stop_propagation())
                                 .child(
                                     shortcut_icon_pill_button(
+                                        "navigate-back",
+                                        "Back",
+                                        IconName::ChevronLeft,
+                                        &GoBack,
+                                        "Sift",
+                                    )
+                                    .disabled(!self.can_navigate(NavigationDirection::Back))
+                                    .on_click(cx.listener(
+                                        |this, _, window, cx| {
+                                            this.navigate_history(
+                                                NavigationDirection::Back,
+                                                window,
+                                                cx,
+                                            )
+                                        },
+                                    )),
+                                )
+                                .child(
+                                    shortcut_icon_pill_button(
+                                        "navigate-forward",
+                                        "Forward",
+                                        IconName::ChevronRight,
+                                        &GoForward,
+                                        "Sift",
+                                    )
+                                    .disabled(!self.can_navigate(NavigationDirection::Forward))
+                                    .on_click(cx.listener(
+                                        |this, _, window, cx| {
+                                            this.navigate_history(
+                                                NavigationDirection::Forward,
+                                                window,
+                                                cx,
+                                            )
+                                        },
+                                    )),
+                                )
+                                .child(
+                                    shortcut_icon_pill_button(
                                         "refresh",
                                         "Refresh",
                                         IconName::RefreshCw,
