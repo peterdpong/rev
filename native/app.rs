@@ -94,6 +94,7 @@ pub struct Sift {
     sidebar_collapsed: bool,
     sidebar_focus: FocusHandle,
     review: Option<Review>,
+    failed_review: Option<ReviewRequest>,
     review_snapshot_id: Option<String>,
     state: ReviewState,
     file: Option<String>,
@@ -173,6 +174,7 @@ impl Sift {
             sidebar_collapsed: false,
             sidebar_focus: cx.focus_handle(),
             review: None,
+            failed_review: None,
             review_snapshot_id: None,
             state: ReviewState::default(),
 
@@ -326,6 +328,7 @@ impl Sift {
 
         let request = request.for_tab();
         self.loading = true;
+        self.failed_review = None;
         self.patch_loading = false;
         self.error = None;
         self.notice = None;
@@ -340,6 +343,7 @@ impl Sift {
         // Patches are fetched per file by `load_file`, so skip them here.
         let mut params = json!(request);
         params["patches"] = json!(false);
+        params["recoverStaleRange"] = json!(true);
 
         self.rpc(
             "review",
@@ -353,8 +357,13 @@ impl Sift {
                 this.loading = false;
                 this.pull_request_loading = false;
 
-                let Some(value) = this.result(result) else {
-                    return;
+                let value = match result {
+                    Ok(value) => value,
+                    Err(error) => {
+                        this.error = Some(error);
+                        this.failed_review = Some(request);
+                        return;
+                    }
                 };
                 let review = decode::<Review>(value["review"].clone());
                 let state = decode::<ReviewState>(value["state"].clone());
@@ -362,9 +371,11 @@ impl Sift {
                     (Ok(review), Ok(state)) => (review, state),
                     (Err(e), _) | (_, Err(e)) => {
                         this.error = Some(e);
+                        this.failed_review = Some(request);
                         return;
                     }
                 };
+                this.notice = value["notice"].as_str().map(str::to_owned);
                 this.review_snapshot_id = value["snapshotId"].as_str().map(str::to_owned);
 
                 // Committed tabs keep their branch; working trees continue following HEAD.
@@ -480,6 +491,10 @@ impl Sift {
     }
 
     fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(request) = self.failed_review.clone() {
+            self.load_review(request, None, window, cx);
+            return;
+        }
         if let Some(review) = &self.review {
             self.revalidate_pull_request = true;
             let request = self
@@ -489,6 +504,17 @@ impl Sift {
                 .unwrap_or_else(|| review.request.clone());
             self.load_review(request, self.file.clone(), window, cx);
         }
+    }
+
+    fn choose_failed_review_branch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(request) = &self.failed_review else {
+            return;
+        };
+        let repo = request.repo.clone();
+        if self.sidebar_collapsed {
+            self.toggle_sidebar(window, cx);
+        }
+        self.open_branch_popover(repo, window, cx);
     }
 
     fn save_workspace(&mut self) {
@@ -540,6 +566,7 @@ impl Sift {
                 self.load_review(tab.request, tab.file, window, cx);
             } else {
                 self.review = None;
+                self.failed_review = None;
                 self.review_snapshot_id = None;
                 self.file_list
                     .update(cx, |list, cx| list.set_review("", &[], window, cx));
