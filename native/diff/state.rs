@@ -1407,7 +1407,7 @@ impl DiffState {
             .iter()
             .position(|found| found.row >= top)
             .or((!matches.is_empty()).then_some(0));
-        self.reveal_search_match();
+        self.reveal_search_match(false);
         cx.notify();
     }
 
@@ -1437,7 +1437,7 @@ impl DiffState {
             (None, true) => 0,
             (None, false) => count - 1,
         });
-        self.reveal_search_match();
+        self.reveal_search_match(true);
         cx.notify();
     }
 
@@ -1471,11 +1471,24 @@ impl DiffState {
         });
     }
 
-    fn reveal_search_match(&self) {
+    fn reveal_search_match(&self, always_center: bool) {
         let current = self.search_current;
-        if let Some(found) = current.and_then(|ix| self.search.matches().get(ix)) {
-            self.list.scroll_to_reveal_item(found.row);
+        let Some(found) = current.and_then(|ix| self.search.matches().get(ix)) else {
+            return;
+        };
+        let row = found.row;
+        let visible = self.list.item_is_above_viewport(row) == Some(false)
+            && self.list.item_is_below_viewport(row) == Some(false);
+        if visible && !always_center {
+            return;
         }
+        let viewport = self.list.viewport_bounds().size.height;
+        let height = self.row_height.unwrap_or_default();
+        self.list.scroll_to(ListOffset {
+            item_ix: row,
+            offset_in_item: px(0.),
+        });
+        self.list.scroll_by(-(viewport - height).max(px(0.)) / 2.);
     }
 
     fn project_rows(&self) -> Vec<DisplayRow> {

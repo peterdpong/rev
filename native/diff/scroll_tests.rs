@@ -207,3 +207,30 @@ fn the_current_file_header_sticks_until_the_next_one_pushes_it_out(cx: &mut Test
         Some("second.txt".into())
     );
 }
+
+#[gpui::test]
+fn stepping_to_a_search_match_centers_it(cx: &mut TestAppContext) {
+    let (state, cx) = long_patch(cx);
+    cx.update(|_, cx| {
+        state.update(cx, |state, cx| {
+            state.set_search_query("new 150", cx);
+            state.select_search_match(true, cx);
+        })
+    });
+    for _ in 0..3 {
+        draw(cx);
+    }
+    let (row, viewport, bounds) = cx.update(|_, cx| {
+        let state = state.read(cx);
+        let current = state.current_search_match().unwrap();
+        let row = state.search().matches()[current].row;
+        let list = state.list();
+        (row, list.viewport_bounds(), list.bounds_for_item(row))
+    });
+    let bounds = bounds.unwrap_or_else(|| panic!("row {row} was not rendered"));
+    let offset = (bounds.center().y - viewport.center().y).abs();
+    assert!(
+        offset <= bounds.size.height,
+        "match is {offset:?} from the center"
+    );
+}
