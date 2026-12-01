@@ -1,13 +1,22 @@
 extern crate gpui_kit as gpui;
 mod diff;
-rust_i18n::i18n!("native/diff/locales", fallback = "en");
-mod app;
+rust_i18n::i18n!("app/diff/locales", fallback = "en");
 mod backend;
+mod branches;
 mod client_state;
+mod commits;
+mod continuous;
+mod diff_view;
+mod file_list;
+mod file_tree;
+mod header;
 mod model;
-mod theme;
+mod rev;
+mod ui;
+mod view;
+mod working_tree;
 mod workspace_state;
-use app::*;
+use rev::*;
 use gpui_kit::*;
 use model::{CommitRange, ReviewRequest};
 
@@ -76,8 +85,8 @@ fn main() -> anyhow::Result<()> {
         .run(move |cx| {
             gpui_kit::init(cx);
             diff::init(cx);
-            crate::theme::init(cx);
-            app::init(cx);
+            ui::theme::init(cx);
+            rev::init(cx);
             cx.on_action(|_: &Quit, cx| cx.quit());
             if let Ok(service) = &backend {
                 let service = service.clone();

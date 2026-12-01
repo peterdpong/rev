@@ -22,7 +22,7 @@ pub use state::{DiffEvent, DiffState};
 
 use std::{collections::HashMap, rc::Rc, sync::Arc};
 
-use crate::theme::{
+use crate::ui::theme::{
     CONTROL_RADIUS, DIFF_ADDED_BG, DIFF_ADDED_EMPHASIS, DIFF_DELETED_BG, DIFF_DELETED_EMPHASIS,
     HOVER, MUTED, TEXT, UI_SPACING,
 };

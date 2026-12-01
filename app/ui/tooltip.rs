@@ -1,6 +1,6 @@
-use super::controls::{HEADER_PILL_HEIGHT, HEADER_PILL_LINE_HEIGHT, HEADER_PILL_PADDING};
-use super::popover::POPOVER_RADIUS;
-use crate::theme::*;
+use crate::ui::controls::{HEADER_PILL_HEIGHT, HEADER_PILL_LINE_HEIGHT, HEADER_PILL_PADDING};
+use crate::ui::popover::POPOVER_RADIUS;
+use crate::ui::theme::*;
 use gpui_kit::base::{
     ElementExt as _, Placement, Root, RootPlugin, TooltipOverlay, TooltipRequest,
 };
@@ -9,7 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use std::{cell::Cell, rc::Rc};
 
-pub(super) fn init(cx: &mut App) {
+pub(crate) fn init(cx: &mut App) {
     Root::register_plugin::<TooltipLayer>(cx, TooltipLayer::new);
 }
 
@@ -57,7 +57,7 @@ fn tooltip(label: SharedString, window: &mut Window, cx: &mut App) -> AnyView {
         .build(window, cx)
 }
 
-pub(super) trait TooltipExt: StatefulInteractiveElement + ParentElement + Sized {
+pub(crate) trait TooltipExt: StatefulInteractiveElement + ParentElement + Sized {
     fn with_tooltip(self, label: impl Into<SharedString>) -> Self {
         let label = label.into();
         let bounds = Rc::new(Cell::new(Bounds::default()));
@@ -96,8 +96,8 @@ fn hide<E>(_: &E, window: &mut Window, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::{HEADER_PILL_HEIGHT, Root, init, tooltip};
-    use crate::app::controls::icon_button;
-    use crate::theme::UI_SPACING;
+    use crate::ui::controls::icon_button;
+    use crate::ui::theme::UI_SPACING;
     use gpui_kit::assets::IconName;
     use gpui_kit::{
         AnyView, AppContext as _, Context, IntoElement, Modifiers, ParentElement as _, Render,
@@ -123,7 +123,7 @@ mod tests {
     fn tooltips_are_as_tall_as_a_header_pill(cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (_, cx) = cx.add_window_view(|window, cx| TooltipHost {
             tooltip: tooltip("Open repository".into(), window, cx),
@@ -151,7 +151,7 @@ mod tests {
     fn tooltips_sit_under_their_trigger(cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
             init(cx);
         });
         let window = cx.add_window(|window, cx| {

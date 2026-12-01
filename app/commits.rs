@@ -1,7 +1,11 @@
-use super::controls::*;
-use super::popover::*;
-use super::*;
-use crate::theme::*;
+use crate::ui::controls::*;
+use crate::ui::popover::*;
+use crate::model::*;
+use crate::rev::*;
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use serde_json::json;
+use crate::ui::theme::*;
 use gpui_kit::{
     assets::IconName,
     base::{Button as BaseButton, Popover},
@@ -14,7 +18,7 @@ const MENU_VISIBLE_ROWS: usize = 8;
 const MENU_ROW_HEIGHT: f32 = CHOICE_ROW_HEIGHT + 2.;
 
 #[derive(Default)]
-pub(super) struct CommitPicker {
+pub(crate) struct CommitPicker {
     pub open: bool,
     pub commits: Vec<Commit>,
     pub has_more: bool,
@@ -93,7 +97,7 @@ fn short_sha(sha: &str) -> &str {
 }
 
 impl Rev {
-    pub(super) fn open_commit_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_commit_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(review) = self.review.as_ref() else {
             return;
         };
@@ -127,7 +131,7 @@ impl Rev {
         self.load_more_commits(window, cx);
     }
 
-    pub(super) fn close_commit_picker(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn close_commit_picker(&mut self, cx: &mut Context<Self>) {
         if self.commit_picker.open {
             self.commit_picker.open = false;
             self.commit_picker.serial += 1;
@@ -136,7 +140,7 @@ impl Rev {
         }
     }
 
-    pub(super) fn load_more_commits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn load_more_commits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(review) = self.review.as_ref() else {
             return;
         };
@@ -243,7 +247,7 @@ fn commit_selection_mark(selected: bool) -> Div {
 
 impl Rev {
     /// The header pill showing which commits are in the diff; it opens the commit dropdown.
-    pub(super) fn commit_picker_pill(
+    pub(crate) fn commit_picker_pill(
         &self,
         review: &Review,
         window: &mut Window,
