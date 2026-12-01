@@ -5,8 +5,8 @@ use crate::{
     model::*,
     workspace_state::WorkspaceState,
 };
-use gpui_kit::prelude::*;
-use gpui_kit::*;
+use gpui::prelude::*;
+use gpui::*;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::{
@@ -18,7 +18,7 @@ use crate::branches::popover::BranchPopover;
 use crate::commits::CommitPicker;
 use crate::diff_view::{DiffView, DiffViewEvent};
 use crate::file_list::{FileList, FileListEvent};
-gpui_kit::actions!(
+gpui::actions!(
     rev,
     [
         Quit,

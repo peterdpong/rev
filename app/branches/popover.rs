@@ -1,14 +1,11 @@
-use crate::ui::controls::*;
-use crate::ui::popover::*;
 use crate::rev::{ClosePopover, Rev, Submit, decode};
+use crate::ui::controls::*;
+use crate::ui::icon::{Icon, IconName};
+use crate::ui::input::{TextFieldState, text_field, text_field_state};
+use crate::ui::popover::*;
 use crate::{model::ReviewRequest, ui::theme::*};
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{
-    FocusTrapElement, Icon, Sizable,
-    input::{Input, InputState},
-};
-use gpui_kit::prelude::*;
-use gpui_kit::*;
+use gpui::prelude::*;
+use gpui::*;
 use serde_json::json;
 use std::time::Duration;
 
@@ -39,8 +36,8 @@ impl BranchPopover {
 #[derive(Clone)]
 pub(crate) struct BranchForm {
     pub(crate) request: ReviewRequest,
-    pub(crate) base_input: Entity<InputState>,
-    pub(crate) head_input: Entity<InputState>,
+    pub(crate) base_input: Entity<TextFieldState>,
+    pub(crate) head_input: Entity<TextFieldState>,
     pub(crate) serial: u64,
     pub(crate) anchor: Option<SharedString>,
     pub(crate) local_branches: Vec<String>,
@@ -82,7 +79,7 @@ impl Rev {
 
         self.branch_popover.serial += 1;
         self.diff.update(cx, |diff, cx| diff.clear_selection(cx));
-        gpui_kit::base::TextSelection::clear(window, cx);
+        crate::ui::selection::clear_text_selection(window, cx);
 
         if closing && self.branch_popover.focus.contains_focused(window, cx) {
             self.focus.focus(window, cx);
@@ -118,10 +115,8 @@ impl Rev {
         };
         let form = BranchForm {
             request: request.clone(),
-            base_input: cx.new(|cx| InputState::new(window, cx).placeholder("Auto-detect base")),
-            head_input: cx.new(|cx| {
-                InputState::new(window, cx).placeholder("Branch, #123 or PR URL (default: HEAD)")
-            }),
+            base_input: text_field_state("Auto-detect base", window, cx),
+            head_input: text_field_state("Branch, #123 or PR URL (default: HEAD)", window, cx),
             serial: self.branch_popover.serial,
             anchor: Some(format!("add-{}", request.repo).into()),
             local_branches: Vec::new(),
@@ -268,7 +263,7 @@ impl Rev {
 
     fn form_field(
         &self,
-        input: &Entity<InputState>,
+        input: &Entity<TextFieldState>,
         id: &'static str,
         title: &str,
         description: &str,
@@ -284,17 +279,10 @@ impl Rev {
                     .child(title.to_string()),
             )
             .child(
-                Input::new(input)
+                text_field(input)
                     .id(id)
-                    .small()
-                    .min_h(px(CONTROL_HEIGHT))
-                    .max_h(px(CONTROL_HEIGHT))
-                    .px(px(CONTROL_PADDING))
-                    .rounded(px(CONTROL_RADIUS))
                     .bg(rgb(BG))
-                    .border_1()
                     .border_color(rgb(CONTROL_BORDER))
-                    .text_size(px(12.))
                     .disabled(self.submitting)
                     .aria_label(description.to_string()),
             )
@@ -525,7 +513,8 @@ impl Rev {
 mod tests {
     use super::BranchForm;
     use crate::model::{CommitRange, ReviewRequest};
-    use gpui_kit::{App, AppContext, TestAppContext, Window, component::input::InputState};
+    use crate::ui::input::text_field_state;
+    use gpui::{App, TestAppContext, Window};
 
     fn repo_form(window: &mut Window, cx: &mut App) -> BranchForm {
         BranchForm {
@@ -539,8 +528,8 @@ mod tests {
                     end: "b".into(),
                 }),
             },
-            base_input: cx.new(|cx| InputState::new(window, cx)),
-            head_input: cx.new(|cx| InputState::new(window, cx)),
+            base_input: text_field_state("", window, cx),
+            head_input: text_field_state("", window, cx),
             serial: 1,
             anchor: None,
             local_branches: vec!["feature".into()],
@@ -552,7 +541,7 @@ mod tests {
 
     #[gpui::test]
     fn manual_diff_uses_the_repo_context_and_explicit_comparison(cx: &mut TestAppContext) {
-        cx.update(gpui_kit::init);
+        cx.update(crate::ui::init);
         cx.add_empty_window().update(|window, cx| {
             let form = repo_form(window, cx);
             form.base_input
@@ -573,7 +562,7 @@ mod tests {
     fn local_branch_opens_independently_of_manual_inputs_and_previous_scope(
         cx: &mut TestAppContext,
     ) {
-        cx.update(gpui_kit::init);
+        cx.update(crate::ui::init);
         cx.add_empty_window().update(|window, cx| {
             let form = repo_form(window, cx);
             let defaults = form.manual_request(cx);

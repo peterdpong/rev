@@ -1,5 +1,5 @@
+use gpui::{App, SharedString, rgb, rgba};
 use gpui_kit::component::{Theme, ThemeMode};
-use gpui_kit::{App, rgb, rgba};
 
 /// Shared outer inset and gap for app controls.
 pub const UI_SPACING: f32 = 5.5;
@@ -35,6 +35,12 @@ pub const DIFF_ADDED_BG: u32 = 0x102d1e;
 pub const DIFF_DELETED_BG: u32 = 0x3a141a;
 pub const DIFF_ADDED_EMPHASIS: u32 = 0x185c35;
 pub const DIFF_DELETED_EMPHASIS: u32 = 0x752734;
+
+/// The monospace font family of the active theme.
+pub fn mono_font_family(cx: &App) -> SharedString {
+    use gpui_kit::component::ActiveTheme as _;
+    cx.theme().mono_font_family.clone()
+}
 
 pub fn init(cx: &mut App) {
     Theme::change(ThemeMode::Dark, None, cx);

@@ -1,8 +1,13 @@
+use crate::ui::controls::motion;
 use crate::ui::controls::*;
 use crate::ui::theme::*;
-use gpui_kit::base::{Popover, Popup, motion};
-use gpui_kit::prelude::*;
-use gpui_kit::*;
+use gpui::prelude::*;
+use gpui::*;
+
+/// gpui_kit's anchored overlays: `Popover` opens on click, `Popup` on hover.
+pub(crate) use gpui_kit::base::{Popover, Popup};
+/// Keeps Tab focus inside a popover while it's open.
+pub(crate) use gpui_kit::component::FocusTrapElement;
 
 pub(crate) const POPOVER_RADIUS: f32 = 8.;
 const POPOVER_RISE: f32 = 6.;
