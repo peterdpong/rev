@@ -1,7 +1,6 @@
 use crate::diff::*;
 use crate::model::*;
 use crate::rev::*;
-use gpui_kit::prelude::*;
 use gpui_kit::*;
 use std::collections::HashMap;
 use serde_json::json;
