@@ -12,6 +12,7 @@ mod file_tree;
 mod header;
 mod model;
 mod rev;
+mod syntax;
 mod ui;
 mod view;
 mod working_tree;

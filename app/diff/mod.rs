@@ -4,7 +4,6 @@
 #![allow(dead_code, unused_imports)]
 mod conflict;
 mod document;
-mod highlight;
 mod language;
 mod parser;
 #[cfg(test)]
@@ -1580,7 +1579,7 @@ fn line_highlights(
     let presentation = code.presentations.get(file).and_then(Option::as_ref);
     let mut highlights = match presentation {
         Some(presentation) if code.syntax_highlight => {
-            presentation.syntax_highlights(line, side, ix, cx.theme().highlight_theme.as_ref())
+            presentation.syntax_highlights(line, side, ix)
         }
         _ => Vec::new(),
     };

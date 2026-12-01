@@ -3,11 +3,10 @@
 use std::{collections::HashMap, ops::Range};
 
 use gpui::{HighlightStyle, SharedString};
-use gpui_kit::base::input::HighlightStyleResolver;
 use similar::{ChangeTag, TextDiff};
 
 use super::{DiffFile, DiffSide, document::SourceLine};
-use super::highlight::CaptureHighlighter as SyntaxHighlighter;
+use crate::syntax::SyntaxHighlighter;
 
 /// The unit inline changes are compared and emphasized in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -118,13 +117,12 @@ impl FilePresentation {
         line: &SourceLine,
         side: DiffSide,
         ix: usize,
-        theme: &dyn HighlightStyleResolver,
     ) -> Vec<(Range<usize>, HighlightStyle)> {
         self.syntax[side as usize]
             .line(ix)
             .iter()
             .filter_map(|(range, name)| {
-                let style = theme.style(&self.names[*name as usize])?;
+                let style = crate::syntax::style(&self.names[*name as usize])?;
                 Some((
                     line.display_range(range.start as usize..range.end as usize),
                     style,
