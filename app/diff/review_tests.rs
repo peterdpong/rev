@@ -159,7 +159,7 @@ fn line_selection_reports_a_gesture_lifecycle(cx: &mut TestAppContext) {
     cx.update(|cx| {
         let state = state.read(cx);
         assert_eq!(state.selected_lines(), Some(cross.clone()));
-        assert_eq!(state.selected_text(cx), "one\ntwo\nTWO\n");
+        assert_eq!(state.selected_text(), "one\ntwo\nTWO\n");
     });
 }
 
@@ -181,7 +181,7 @@ fn programmatic_cross_side_ranges_clip_to_supplied_lines(cx: &mut TestAppContext
                     .with_end_side(DiffSide::Modified)
             )
         );
-        assert_eq!(state.selected_text(cx), "two\nTWO\nthree\n");
+        assert_eq!(state.selected_text(), "two\nTWO\nthree\n");
         // A single-side range is normalized.
         state.set_selected_lines(
             Some(DiffLineRange::new("first.txt", DiffSide::Modified, 3, 1)),
@@ -302,7 +302,7 @@ fn unchanged_files_show_every_line_without_folding(cx: &mut TestAppContext) {
             Some(DiffLineRange::new("notes.txt", DiffSide::Modified, 2, 3)),
             cx,
         );
-        assert_eq!(state.selected_text(cx), "line 2\nline 3\n");
+        assert_eq!(state.selected_text(), "line 2\nline 3\n");
     });
 }
 

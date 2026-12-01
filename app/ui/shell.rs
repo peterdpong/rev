@@ -91,12 +91,10 @@ impl RenderOnce for TitleBar {
         }))
         .on_mouse_down(
             MouseButton::Left,
-            window.listener_for(&should_move, |state, _, window, cx| {
+            window.listener_for(&should_move, |state, _, window, _| {
                 // Buttons and other controls prevent the default, and their clicks
                 // must not become window moves on the smallest motion.
                 *state = !window.default_prevented();
-                // Dragging the bar never starts a text selection.
-                gpui_kit::base::GlobalState::suppress_text_selection(cx);
             }),
         )
         .on_mouse_up(
@@ -110,7 +108,6 @@ impl RenderOnce for TitleBar {
                     *state = false;
                 } else if *state {
                     *state = false;
-                    gpui_kit::base::TextSelection::end(window, cx);
                     cx.stop_active_drag(window);
                     window.start_window_move();
                 }

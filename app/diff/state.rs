@@ -8,17 +8,16 @@ use std::{
 
 use gpui::{
     App, AppContext as _, Context, ElementId, EventEmitter, FocusHandle, Focusable, ListAlignment,
-    ListOffset, ListState, Pixels, Point, ScrollHandle, SharedString, Size, Subscription, Task, Window,
-    WindowId, point, px,
+    ListOffset, ListState, Pixels, Point, ScrollHandle, SharedString, Size, Task, Window, WindowId,
+    point, px,
 };
-use gpui_kit::base::{TextSelection, TextSelectionContentKey, TextSelectionEvent, TextSelectionHandle};
 
 use super::{
     DiffAnnotation, DiffConflictResolution, DiffFile, DiffFileStatus, DiffInlineUnit,
     DiffLinePosition, DiffLineRange, DiffMode, DiffSide,
     conflict::ConflictPart,
     presentation::{FilePresentation, PresentationOptions, SyntaxHighlighters},
-    selection::SelectionGeometry,
+    selection::{SelectionGeometry, TextRange},
 };
 
 /// One virtualized row. Every row belongs to exactly one file.
@@ -246,7 +245,13 @@ pub struct DiffState {
     list: ListState,
     horizontal_scroll: ScrollHandle,
     focus: FocusHandle,
-    selection: TextSelectionHandle,
+    /// The text selection, as encoded source keys.
+    text: TextRange,
+    /// Whether the line selection is what Copy copies. A window-wide clear
+    /// turns this off at once and drops the selected lines after the update.
+    pub(super) lines_active: bool,
+    /// Scrolls while a text drag is held past the top or bottom edge.
+    autoscroll: Option<(Pixels, Point<Pixels>, Task<()>)>,
     geometry: Rc<RefCell<SelectionGeometry>>,
     selected_lines: Option<DiffLineRange>,
     selection_anchor: Option<DiffLinePosition>,
@@ -268,7 +273,6 @@ pub struct DiffState {
     presentation_generation: usize,
     preparing: Option<usize>,
     _presentation: Task<()>,
-    _selection_subscription: Subscription,
 }
 
 impl EventEmitter<DiffEvent> for DiffState {}
@@ -282,82 +286,7 @@ impl DiffState {
     /// Creates a unified viewer with three unchanged lines around each change.
     pub fn new(files: impl IntoIterator<Item = DiffFile>, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle().tab_stop(true);
-        let selection = TextSelectionHandle::new("", cx);
         let geometry = Rc::new(RefCell::new(SelectionGeometry::default()));
-        let weak = cx.entity().downgrade();
-        selection.resolve_content_key_with(
-            {
-                let weak = weak.clone();
-                let geometry = geometry.clone();
-                move |point, cx| {
-                    let state = weak.upgrade()?;
-                    let snapshot = state.read(cx).selection.snapshot(cx);
-                    let entity = Some(state.read(cx).selection.entity_id());
-                    let snapshot =
-                        snapshot.filter(|snapshot| snapshot.anchor().entity_id() == entity);
-                    let side = snapshot
-                        .and_then(|snapshot| snapshot.anchor().content_key())
-                        .map(|key| decode_key(key.value()).1);
-                    geometry
-                        .borrow()
-                        .key_at(point, side)
-                        .map(TextSelectionContentKey::new)
-                        .or_else(|| {
-                            snapshot
-                                .filter(|snapshot| snapshot.cursor().entity_id() == entity)
-                                .and_then(|snapshot| snapshot.cursor().content_key())
-                        })
-                }
-            },
-            cx,
-        );
-        selection.copy_with(
-            {
-                let weak = weak.clone();
-                move |cx| {
-                    weak.upgrade()
-                        .map_or_else(String::new, |state| state.read(cx).selected_text(cx))
-                }
-            },
-            cx,
-        );
-        selection.focus_with(
-            {
-                let focus = focus.clone();
-                move |window, cx| window.focus(&focus, cx)
-            },
-            cx,
-        );
-        let _selection_subscription = selection.subscribe(
-            move |event, cx| {
-                let _ = weak.update(cx, |state, cx| {
-                    if !state.selection.has_local_selection(cx) {
-                        match event {
-                            TextSelectionEvent::SelectionChanged(Some(_)) => {
-                                let changed = state.selected_lines.take().is_some();
-                                // A new text gesture ends the previous gutter anchor.
-                                state.selection_anchor = None;
-                                state.selection_cursor = None;
-                                if changed {
-                                    cx.emit(DiffEvent::SelectionChanged(None));
-                                }
-                            }
-                            TextSelectionEvent::Cleared => {
-                                // A replacement gutter gesture has local selection and
-                                // skips this branch. Keep its anchor for Shift-click,
-                                // but report a clear that leaves no replacement range.
-                                if state.selected_lines.take().is_some() {
-                                    cx.emit(DiffEvent::SelectionChanged(None));
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                    cx.notify();
-                });
-            },
-            cx,
-        );
         let files = files.into_iter().collect::<Vec<_>>();
         let mut state = Self {
             expanded: vec![Vec::new(); files.len()],
@@ -377,7 +306,9 @@ impl DiffState {
             list: ListState::new(0, ListAlignment::Top, px(0.)),
             horizontal_scroll: ScrollHandle::new(),
             focus,
-            selection,
+            text: TextRange::default(),
+            lines_active: false,
+            autoscroll: None,
             geometry,
             selected_lines: None,
             selection_anchor: None,
@@ -399,7 +330,6 @@ impl DiffState {
             presentation_generation: 0,
             preparing: None,
             _presentation: Task::ready(()),
-            _selection_subscription,
         };
         state.rebuild(true);
         state
@@ -544,8 +474,8 @@ impl DiffState {
         self.selection_anchor.as_ref().filter(|_| self.selecting)
     }
 
-    pub fn selected_text_lines(&self, cx: &App) -> Option<DiffLineRange> {
-        let (file, side, range) = super::selection::selected_source_range(&self.selection, cx)?;
+    pub fn selected_text_lines(&self) -> Option<DiffLineRange> {
+        let (file, side, range) = self.text.source_range()?;
         let document = self.files.get(file)?;
         let lines = document.lines(side);
         let first = lines.get(lines.partition_point(|line| line.source().end <= range.start))?;
@@ -560,8 +490,8 @@ impl DiffState {
     }
 
     /// Whether a native text gesture is still held, including an empty range.
-    pub fn is_selecting_text(&self, cx: &App) -> bool {
-        self.selection.snapshot(cx).is_some_and(|snapshot| snapshot.is_selecting())
+    pub fn is_selecting_text(&self) -> bool {
+        self.text.selecting
     }
 
     /// Whether the file at `path` shows only its header.
@@ -578,8 +508,9 @@ impl DiffState {
     pub(crate) fn horizontal_scroll(&self) -> &ScrollHandle {
         &self.horizontal_scroll
     }
-    pub(crate) fn selection(&self) -> &TextSelectionHandle {
-        &self.selection
+    /// The text selection's file, side and source range, if it spans any text.
+    pub(crate) fn text_selection(&self) -> Option<(usize, super::DiffSide, Range<usize>)> {
+        self.text.source_range()
     }
     pub(crate) fn geometry(&self) -> &Rc<RefCell<SelectionGeometry>> {
         &self.geometry
@@ -613,11 +544,8 @@ impl DiffState {
     /// Replaces the files and resets expansion, selection and viewport.
     /// Collapsed files stay collapsed when their path is still present.
     pub fn set_files(&mut self, files: impl IntoIterator<Item = DiffFile>, cx: &mut Context<Self>) {
-        if let Some(window) = self.window
-            && self.selection_is_local(cx)
-        {
-            TextSelection::clear_for_window(window, cx);
-        }
+        self.text = TextRange::default();
+        self.autoscroll = None;
         self.files = files.into_iter().collect();
         self.file_ixs = file_ixs(&self.files);
         self.collapsed
@@ -627,8 +555,7 @@ impl DiffState {
         self.reset_presentation();
         self.layout = None;
         self.annotations.clear();
-        self.selection.set_local_selection(false, cx);
-        self.selection.set_fallback_copy_text("", cx);
+        self.lines_active = false;
         self.selected_lines = None;
         self.selection_anchor = None;
         self.selection_cursor = None;
@@ -770,14 +697,14 @@ impl DiffState {
         }
         self.selection_anchor = range.as_ref().map(DiffLineRange::start_position);
         self.selection_cursor = range.as_ref().map(DiffLineRange::end_position);
-        self.selection.set_local_selection(range.is_some(), cx);
+        self.lines_active = range.is_some();
         self.selected_lines = range;
         cx.notify();
     }
 
     /// Returns selected source without gutters, diff markers or annotation content.
-    pub fn selected_text(&self, cx: &App) -> String {
-        if self.selection.has_local_selection(cx)
+    pub fn selected_text(&self) -> String {
+        if self.lines_active
             && let Some(selected) = self.selected_span()
         {
             return match selected {
@@ -807,9 +734,7 @@ impl DiffState {
                 }
             };
         }
-        let Some((file, side, range)) =
-            super::selection::selected_source_range(&self.selection, cx)
-        else {
+        let Some((file, side, range)) = self.text.source_range() else {
             return String::new();
         };
         self.files
@@ -941,7 +866,7 @@ impl DiffState {
             .clone()
             .filter(|anchor| extend && self.can_extend(anchor, &position))
             .unwrap_or_else(|| position.clone());
-        TextSelection::clear(window, cx);
+        self.clear_text_selection(cx);
         window.focus(&self.focus, cx);
         self.selecting = true;
         cx.emit(DiffEvent::SelectionStarted(range_between(
@@ -1024,7 +949,7 @@ impl DiffState {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((file, side)) = self.active_side(cx) else {
+        let Some((file, side)) = self.active_side() else {
             return;
         };
         let count = self.files[file].lines_count(side);
@@ -1043,7 +968,7 @@ impl DiffState {
             .clone()
             .filter(|anchor| extend && anchor.path() == position.path())
             .unwrap_or_else(|| position.clone());
-        TextSelection::clear(window, cx);
+        self.clear_text_selection(cx);
         window.focus(&self.focus, cx);
         let range = self.select_user_range(anchor, position.clone(), cx);
         cx.emit(DiffEvent::SelectionEnded(range));
@@ -1053,11 +978,11 @@ impl DiffState {
     }
 
     pub(crate) fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((file, side)) = self.active_side(cx) else {
+        let Some((file, side)) = self.active_side() else {
             return;
         };
         let count = self.files[file].lines_count(side);
-        TextSelection::clear(window, cx);
+        self.clear_text_selection(cx);
         window.focus(&self.focus, cx);
         let range = self.select_user_range(
             self.position(file, side, 0),
@@ -1097,9 +1022,173 @@ impl DiffState {
         })
     }
 
-    /// Records the window that renders this state, for clearing its text selection.
-    pub(crate) fn set_window(&mut self, window: WindowId) {
+    /// Records the window that renders this state, so clearing the window's
+    /// text selection (`ui::selection::clear_text_selection`) reaches it.
+    pub(crate) fn set_window(&mut self, window: WindowId, cx: &mut Context<Self>) {
+        if self.window == Some(window) {
+            return;
+        }
         self.window = Some(window);
+        let state = cx.entity().downgrade();
+        crate::ui::selection::register(window, cx, move |cx| {
+            state
+                .update(cx, |state, cx| state.clear_window_selection(cx))
+                .is_ok()
+        });
+    }
+
+    /// Clears the text selection.
+    pub(crate) fn clear_text_selection(&mut self, cx: &mut Context<Self>) {
+        self.autoscroll = None;
+        if self.text != TextRange::default() {
+            self.text = TextRange::default();
+            cx.notify();
+        }
+    }
+
+    /// Something else in the window took the selection: clear the text
+    /// selection, stop copying the selected lines at once, and drop them after
+    /// this update. The line anchor stays for a following Shift-click.
+    pub(crate) fn clear_window_selection(&mut self, cx: &mut Context<Self>) {
+        self.clear_text_selection(cx);
+        if !std::mem::take(&mut self.lines_active) {
+            return;
+        }
+        let state = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            _ = state.update(cx, |state, cx| {
+                if !state.lines_active && state.selected_lines.take().is_some() {
+                    cx.emit(DiffEvent::SelectionChanged(None));
+                    cx.notify();
+                }
+            });
+        });
+    }
+
+    /// Starts a text selection at a press over code text. `count` is the click
+    /// count: two selects a word, three a line. Shift extends the current one.
+    pub(crate) fn begin_text_selection(
+        &mut self,
+        position: Point<Pixels>,
+        count: usize,
+        extend: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let geometry = self.geometry.borrow();
+        let (anchor, cursor) = if count >= 2 {
+            match geometry.unit_at(position, count) {
+                Some(unit) => unit,
+                None => return,
+            }
+        } else {
+            let side = self
+                .text
+                .anchor
+                .filter(|_| extend)
+                .map(|key| decode_key(key).1);
+            let Some(key) = geometry.key_at(position, side) else {
+                return;
+            };
+            match self.text.anchor.filter(|_| extend) {
+                Some(anchor) => (anchor, key),
+                None => (key, key),
+            }
+        };
+        drop(geometry);
+        // A text gesture replaces the line selection and its anchor.
+        self.selection_anchor = None;
+        self.selection_cursor = None;
+        self.lines_active = false;
+        if self.selected_lines.take().is_some() {
+            cx.emit(DiffEvent::SelectionChanged(None));
+        }
+        self.text = TextRange {
+            anchor: Some(anchor),
+            cursor: Some(cursor),
+            selecting: true,
+        };
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// Moves the end of a held text selection to the pointer. Past the top or
+    /// bottom of `viewport`, the diff scrolls towards the pointer.
+    pub(crate) fn drag_text_selection(
+        &mut self,
+        position: Point<Pixels>,
+        viewport: gpui::Bounds<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.text.selecting {
+            return;
+        }
+        self.update_text_cursor(position, cx);
+        let distance = if position.y < viewport.top() {
+            position.y - viewport.top()
+        } else if position.y > viewport.bottom() {
+            position.y - viewport.bottom()
+        } else {
+            px(0.)
+        };
+        if distance == px(0.) {
+            self.autoscroll = None;
+            return;
+        }
+        // Faster the further past the edge, capped at a page a second or so.
+        let step = (distance / 4.).clamp(px(-40.), px(40.));
+        match &mut self.autoscroll {
+            Some((current, pointer, _)) => {
+                *current = step;
+                *pointer = position;
+            }
+            None => {
+                let task = cx.spawn(async move |this, cx| {
+                    loop {
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(16))
+                            .await;
+                        let Ok(true) = this.update(cx, |state, cx| state.autoscroll_tick(cx))
+                        else {
+                            break;
+                        };
+                    }
+                });
+                self.autoscroll = Some((step, position, task));
+            }
+        }
+    }
+
+    fn autoscroll_tick(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some((step, pointer, _)) = &self.autoscroll else {
+            return false;
+        };
+        let (step, pointer) = (*step, *pointer);
+        if !self.text.selecting {
+            self.autoscroll = None;
+            return false;
+        }
+        self.list.scroll_by(step);
+        self.update_text_cursor(pointer, cx);
+        cx.notify();
+        true
+    }
+
+    fn update_text_cursor(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
+        let side = self.text.anchor.map(|key| decode_key(key).1);
+        let key = self.geometry.borrow().key_at(position, side);
+        if key.is_some() && key != self.text.cursor {
+            self.text.cursor = key;
+            cx.notify();
+        }
+    }
+
+    /// Ends a held text selection.
+    pub(crate) fn end_text_selection(&mut self, cx: &mut Context<Self>) {
+        self.autoscroll = None;
+        if std::mem::take(&mut self.text.selecting) {
+            cx.notify();
+        }
     }
 
     /// Updates width and row-height measurement when fonts or layout change.
@@ -1202,22 +1291,16 @@ impl DiffState {
         )
     }
 
-    fn selection_is_local(&self, cx: &App) -> bool {
-        let entity = Some(self.selection.entity_id());
-        self.selection
-            .snapshot(cx)
-            .is_some_and(|snapshot| snapshot.anchor().entity_id() == entity)
-    }
-
     /// The file and side that keyboard selection and Select All act on.
-    fn active_side(&self, cx: &App) -> Option<(usize, DiffSide)> {
+    fn active_side(&self) -> Option<(usize, DiffSide)> {
         let (file, side) = self
             .selection_cursor
             .as_ref()
             .and_then(|cursor| Some((self.file_ix(cursor.path())?, Some(cursor.side()))))
             .filter(|_| self.selected_lines.is_some())
             .or_else(|| {
-                super::selection::selected_source_range(&self.selection, cx)
+                self.text
+                    .source_range()
                     .map(|(file, side, _)| (file, Some(side)))
             })
             .or_else(|| {
@@ -1255,7 +1338,7 @@ impl DiffState {
         self.selected_lines = Some(range.clone());
         self.selection_anchor = Some(anchor);
         self.selection_cursor = Some(cursor);
-        self.selection.set_local_selection(true, cx);
+        self.lines_active = true;
         if changed {
             cx.emit(DiffEvent::SelectionChanged(Some(range.clone())));
         }

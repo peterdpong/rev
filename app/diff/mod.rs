@@ -41,7 +41,6 @@ use conflict::ConflictPart;
 use crate::ui::controls::BaseButton;
 use crate::ui::icon::{Icon, IconName};
 use crate::ui::scrollbar::Scrollbar;
-use gpui_kit::component::input::{Copy, SelectAll};
 use presentation::FilePresentation;
 use selection::{CodeText, SelectionLayer};
 use state::{DisplayRow, FoldExpansion, LayoutKey, SelectedLines};
@@ -61,7 +60,9 @@ mod actions {
             First,
             Last,
             ExtendUp,
-            ExtendDown
+            ExtendDown,
+            Copy,
+            SelectAll
         ]
     );
 }
@@ -466,7 +467,7 @@ fn render_diff(
     window: &mut Window,
     cx: &mut Context<DiffState>,
 ) -> AnyElement {
-    state.set_window(window.window_handle().window_id());
+    state.set_window(window.window_handle().window_id(), cx);
     state.ensure_presentation(cx);
     let rem = window.rem_size();
     let font_size = rem * (13. / 16.);
@@ -541,7 +542,7 @@ fn render_diff(
         on_add_annotation: props.on_add_annotation,
         on_line_click: props.on_line_click,
         on_line_hover: props.on_line_hover,
-        selection: state.selection().clone(),
+        text_selection: state.text_selection(),
         selected: state.selected_span(),
         drag_anchor: state.drag_anchor().cloned(),
         geometry: state.geometry().clone(),
@@ -593,9 +594,7 @@ fn render_diff(
                     .h_full(),
                 )
                 .into_any_element(),
-            scrollbar.clone(),
-            horizontal.clone(),
-            state.selection().clone(),
+            cx.entity().downgrade(),
             state.geometry().clone(),
         ))
         .when_some(sticky, |this, (file, next)| {
@@ -730,7 +729,7 @@ fn render_diff(
             if !body_focused(this, window, cx) {
                 return;
             }
-            let text = this.selected_text(cx);
+            let text = this.selected_text();
             if text.is_empty() {
                 cx.propagate();
             } else {
@@ -823,7 +822,7 @@ struct CodePresentation {
     on_add_annotation: Option<RangeHandler>,
     on_line_click: Option<ClickHandler>,
     on_line_hover: Option<HoverHandler>,
-    selection: gpui_kit::base::TextSelectionHandle,
+    text_selection: Option<(usize, DiffSide, std::ops::Range<usize>)>,
     selected: Option<SelectedLines>,
     drag_anchor: Option<DiffLinePosition>,
     geometry: Rc<std::cell::RefCell<selection::SelectionGeometry>>,
@@ -1741,8 +1740,7 @@ fn code_line(
     // the side a text selection started on so its offsets stay consistent.
     let (text_side, text_ix) = if code.mode == DiffMode::Unified
         && !changed
-        && let Some((selected_file, selected_side, _)) =
-            selection::selected_source_range(&code.selection, cx)
+        && let Some((selected_file, selected_side, _)) = code.text_selection.clone()
         && selected_file == file
         && selected_side != side
         && let Some(other_ix) = line.counterpart()
@@ -1778,7 +1776,7 @@ fn code_line(
                 text_ix,
                 range,
                 highlights.clone(),
-                code.selection.clone(),
+                code.text_selection.clone(),
                 code.geometry.clone(),
             )
         }));
@@ -2015,10 +2013,11 @@ mod scroll_tests;
 mod selection_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod text_selection_tests;
 
 #[cfg(test)]
 fn test_init(cx: &mut gpui::App) {
-    gpui_kit::init(cx);
     init(cx);
 }
 

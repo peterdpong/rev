@@ -1,27 +1,41 @@
-//! Bridge the virtualized code surface to Base's window text selection.
-//! Content keys are exact source offsets, so copying does not depend on which
-//! rows are still painted when the gesture ends.
-use std::{
-    cell::{Cell, RefCell},
-    collections::BTreeSet,
-    ops::Range,
-    rc::Rc,
-};
+//! Text selection over the virtualized code surface. Selection ends are
+//! encoded source offsets (`state::encode_key`), so copying does not depend on
+//! which rows are still painted when the gesture ends.
+use std::{cell::RefCell, collections::BTreeSet, ops::Range, rc::Rc};
 
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, HighlightStyle, Hitbox,
-    HitboxBehavior, InspectorElementId, IntoElement, LayoutId, ListState, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollHandle, StyledText,
-    TextLayout, Window, px,
-};
-use gpui_kit::base::{
-    ScrollbarHandle, TextSelectionHandle, TextSelectionRegistration, TextSelectionRun,
+    HitboxBehavior, InspectorElementId, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, StyledText, TextLayout, WeakEntity, Window, px,
 };
 
 use super::{
-    DiffFile, DiffLinePosition, DiffMode, DiffSide,
+    DiffFile, DiffLinePosition, DiffMode, DiffSide, DiffState,
     state::{decode_key, encode_key},
 };
+
+/// A text selection: where it started and where it ends, as encoded source
+/// keys, and whether the pointer is still held.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct TextRange {
+    pub anchor: Option<u64>,
+    pub cursor: Option<u64>,
+    pub selecting: bool,
+}
+
+impl TextRange {
+    /// The selection as a source range within one side of one file, if it
+    /// spans any text.
+    pub(crate) fn source_range(&self) -> Option<(usize, DiffSide, Range<usize>)> {
+        let (file, side, anchor) = decode_key(self.anchor?);
+        let (other_file, other_side, cursor) = decode_key(self.cursor?);
+        (file == other_file && side == other_side && anchor != cursor).then_some((
+            file,
+            side,
+            anchor.min(cursor)..anchor.max(cursor),
+        ))
+    }
+}
 
 pub(crate) struct CodeRun {
     file: usize,
@@ -36,8 +50,6 @@ pub(crate) struct CodeRun {
 #[derive(Default)]
 pub(crate) struct SelectionGeometry {
     bounds: Bounds<Pixels>,
-    scroll_offset: Point<Pixels>,
-    multi_click: Cell<Option<(usize, Point<Pixels>, bool)>>,
     runs: Vec<CodeRun>,
 }
 
@@ -104,39 +116,53 @@ impl SelectionGeometry {
             })
             .2
     }
+    /// The source position nearest a window point. With `side`, only that
+    /// side's text is considered, so a drag stays in its column.
     pub fn key_at(&self, point: Point<Pixels>, side: Option<DiffSide>) -> Option<u64> {
-        if let Some((count, position, cursor)) = self.multi_click.get() {
-            let run = self.run_at(position, None)?;
-            let line = &run.document.lines(run.side)[run.line_ix];
-            let ix = run.display_range.start
-                + run
-                    .layout
-                    .index_for_position(position)
-                    .unwrap_or_else(|ix| ix);
-            let range = if count >= 3 {
-                0..line.display().len()
-            } else {
-                word_range(line.display(), ix)?
-            };
-            self.multi_click
-                .set((!cursor).then_some((count, position, true)));
-            return Some(encode_key(
-                run.file,
-                run.side,
-                line.source().start
-                    + line.source_offset(if cursor { range.end } else { range.start }),
-            ));
-        }
-        let point = point + self.bounds.origin + self.scroll_offset;
         let run = self.run_at(point, side)?;
-        let ix =
-            run.display_range.start + run.layout.index_for_position(point).unwrap_or_else(|ix| ix);
+        let ix = run.display_range.start + closest_boundary(run, point);
         let line = &run.document.lines(run.side)[run.line_ix];
         Some(encode_key(
             run.file,
             run.side,
             line.source().start + line.source_offset(ix),
         ))
+    }
+
+    /// The word (two clicks) or line (three) under a window point, as start and
+    /// end keys.
+    pub fn unit_at(&self, point: Point<Pixels>, count: usize) -> Option<(u64, u64)> {
+        let run = self.run_at(point, None)?;
+        let line = &run.document.lines(run.side)[run.line_ix];
+        let ix =
+            run.display_range.start + run.layout.index_for_position(point).unwrap_or_else(|ix| ix);
+        let range = if count >= 3 {
+            0..line.display().len()
+        } else {
+            word_range(line.display(), ix)?
+        };
+        let key = |ix| {
+            encode_key(
+                run.file,
+                run.side,
+                line.source().start + line.source_offset(ix),
+            )
+        };
+        Some((key(range.start), key(range.end)))
+    }
+
+    /// Whether a window point is on a row of code text, at or after where the
+    /// text starts, so presses on gutters and markers to its left don't start a
+    /// text selection.
+    pub fn over_text(&self, point: Point<Pixels>) -> bool {
+        self.bounds.contains(&point)
+            && self
+                .runs
+                .iter()
+                .filter(|run| point.y >= run.bounds.top() && point.y < run.bounds.bottom())
+                .map(|run| run.bounds.left())
+                .reduce(Pixels::min)
+                .is_some_and(|left| point.x >= left)
     }
 
     fn run_at(&self, point: Point<Pixels>, side: Option<DiffSide>) -> Option<&CodeRun> {
@@ -160,6 +186,33 @@ impl SelectionGeometry {
                             .total_cmp(&distance_to_bounds(point, b.bounds))
                     })
             })
+    }
+}
+
+/// The character boundary in a run nearest a point: a point over the right
+/// half of a character selects up to its end.
+fn closest_boundary(run: &CodeRun, point: Point<Pixels>) -> usize {
+    match run.layout.index_for_position(point) {
+        Err(ix) => ix,
+        Ok(ix) => {
+            let text = run.document.lines(run.side)[run.line_ix].chunk_text(&run.display_range);
+            let next = ix
+                + text
+                    .get(ix..)
+                    .and_then(|rest| rest.chars().next())
+                    .map_or(0, char::len_utf8);
+            match (
+                run.layout.position_for_index(ix),
+                run.layout.position_for_index(next),
+            ) {
+                (Some(start), Some(end))
+                    if end.y == start.y && point.x >= (start.x + end.x) / 2. =>
+                {
+                    next
+                }
+                _ => ix,
+            }
+        }
     }
 }
 
@@ -228,25 +281,6 @@ fn distance_to_bounds(point: Point<Pixels>, bounds: Bounds<Pixels>) -> f32 {
     dx * dx + dy * dy
 }
 
-/// The native text selection as a source range within one side of one file.
-pub(crate) fn selected_source_range(
-    selection: &TextSelectionHandle,
-    cx: &App,
-) -> Option<(usize, DiffSide, Range<usize>)> {
-    let snapshot = selection.snapshot(cx)?;
-    let entity = Some(selection.entity_id());
-    if snapshot.anchor().entity_id() != entity || snapshot.cursor().entity_id() != entity {
-        return None;
-    }
-    let (file, side, anchor) = decode_key(snapshot.anchor().content_key()?.value());
-    let (other_file, other_side, cursor) = decode_key(snapshot.cursor().content_key()?.value());
-    (file == other_file && side == other_side && anchor != cursor).then_some((
-        file,
-        side,
-        anchor.min(cursor)..anchor.max(cursor),
-    ))
-}
-
 pub(crate) struct CodeText {
     id: ElementId,
     document: DiffFile,
@@ -255,7 +289,7 @@ pub(crate) struct CodeText {
     line_ix: usize,
     range: Range<usize>,
     highlights: Vec<(Range<usize>, HighlightStyle)>,
-    selection: TextSelectionHandle,
+    selected: Option<(usize, DiffSide, Range<usize>)>,
     geometry: Rc<RefCell<SelectionGeometry>>,
     styled_text: Option<StyledText>,
 }
@@ -270,7 +304,7 @@ impl CodeText {
         line_ix: usize,
         range: Range<usize>,
         highlights: Vec<(Range<usize>, HighlightStyle)>,
-        selection: TextSelectionHandle,
+        selected: Option<(usize, DiffSide, Range<usize>)>,
         geometry: Rc<RefCell<SelectionGeometry>>,
     ) -> Self {
         Self {
@@ -281,7 +315,7 @@ impl CodeText {
             line_ix,
             range,
             highlights,
-            selection,
+            selected,
             geometry,
             styled_text: None,
         }
@@ -306,7 +340,7 @@ impl Element for CodeText {
     ) -> (LayoutId, ()) {
         let line = &self.document.lines(self.side)[self.line_ix];
         let mut layers = self.highlights.clone();
-        if let Some((file, side, range)) = selected_source_range(&self.selection, cx)
+        if let Some((file, side, range)) = self.selected.clone()
             && file == self.file
             && side == self.side
         {
@@ -316,7 +350,7 @@ impl Element for CodeText {
                 layers.push((
                     line.display_range(start - line.source().start..end - line.source().start),
                     HighlightStyle {
-                        background_color: Some(gpui_kit::component::ActiveTheme::theme(cx).selection),
+                        background_color: Some(crate::ui::theme::selection_color()),
                         ..Default::default()
                     },
                 ));
@@ -449,25 +483,19 @@ pub(crate) fn merge_highlights(
 
 pub(crate) struct SelectionLayer {
     child: AnyElement,
-    scroll: ListState,
-    horizontal: ScrollHandle,
-    selection: TextSelectionHandle,
+    state: WeakEntity<DiffState>,
     geometry: Rc<RefCell<SelectionGeometry>>,
 }
 
 impl SelectionLayer {
     pub fn new(
         child: AnyElement,
-        scroll: ListState,
-        horizontal: ScrollHandle,
-        selection: TextSelectionHandle,
+        state: WeakEntity<DiffState>,
         geometry: Rc<RefCell<SelectionGeometry>>,
     ) -> Self {
         Self {
             child,
-            scroll,
-            horizontal,
-            selection,
+            state,
             geometry,
         }
     }
@@ -479,7 +507,7 @@ impl Element for SelectionLayer {
     fn id(&self) -> Option<ElementId> {
         Some(ElementId::NamedInteger(
             "diff-selection".into(),
-            self.selection.entity_id().as_u64(),
+            self.state.entity_id().as_u64(),
         ))
     }
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
@@ -508,86 +536,61 @@ impl Element for SelectionLayer {
             geometry.clear();
             geometry.bounds = bounds;
         }
-        // This participant's hitbox is behind its child disclosures and gutters.
+        // Behind the child's gutters and controls, which handle their own presses.
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
         self.child.prepaint(window, cx);
-        let mut offset = ScrollbarHandle::offset(&self.scroll);
-        offset.x = self.horizontal.offset().x;
-        self.geometry.borrow_mut().scroll_offset = offset;
-        let text_bounds = self
-            .geometry
-            .borrow()
-            .runs
-            .iter()
-            .map(|run| run.bounds)
-            .collect();
-        self.selection.register(
-            TextSelectionRegistration::new(hitbox.clone(), bounds)
-                .with_scroll_offset(offset)
-                .with_text_bounds(text_bounds)
-                .with_rendered_element(&self.selection, window, cx),
-            window,
-            cx,
-        );
         hitbox
     }
     fn paint(
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
+        bounds: Bounds<Pixels>,
         _: &mut (),
-        _: &mut Hitbox,
+        hitbox: &mut Hitbox,
         window: &mut Window,
         cx: &mut App,
     ) {
-        let runs = self
-            .geometry
-            .borrow()
-            .runs
-            .iter()
-            .map(|run| {
-                let text = run.document.lines(run.side)[run.line_ix].chunk_text(&run.display_range);
-                TextSelectionRun::new(text, run.layout.clone(), run.bounds).with_document_order(
-                    encode_key(
-                        run.file,
-                        run.side,
-                        run.document.lines(run.side)[run.line_ix].source().start
-                            + run.document.lines(run.side)[run.line_ix]
-                                .source_offset(run.display_range.start),
-                    ),
-                )
-            })
-            .collect::<Vec<_>>();
-        self.selection.update_runs(&runs, cx);
         window.on_mouse_event({
+            let state = self.state.clone();
             let geometry = self.geometry.clone();
-            move |event: &MouseDownEvent, phase, _, _| {
-                if phase.capture() && event.button == MouseButton::Left {
-                    geometry
-                        .borrow()
-                        .multi_click
-                        .set((event.click_count >= 2).then_some((
-                            event.click_count,
+            let hitbox = hitbox.clone();
+            move |event: &MouseDownEvent, phase, window, cx| {
+                if !phase.bubble() || event.button != MouseButton::Left {
+                    return;
+                }
+                let starts =
+                    hitbox.is_hovered(window) && geometry.borrow().over_text(event.position);
+                _ = state.update(cx, |state, cx| {
+                    if starts {
+                        state.begin_text_selection(
                             event.position,
-                            false,
-                        )));
+                            event.click_count,
+                            event.modifiers.shift,
+                            window,
+                            cx,
+                        );
+                    } else {
+                        state.clear_text_selection(cx);
+                    }
+                });
+            }
+        });
+        window.on_mouse_event({
+            let state = self.state.clone();
+            move |event: &MouseMoveEvent, phase, _, cx| {
+                if phase.bubble() && event.pressed_button == Some(MouseButton::Left) {
+                    _ = state.update(cx, |state, cx| {
+                        state.drag_text_selection(event.position, bounds, cx)
+                    });
                 }
             }
         });
         window.on_mouse_event({
-            let geometry = self.geometry.clone();
-            move |_: &MouseMoveEvent, phase, _, _| {
-                if phase.capture() {
-                    geometry.borrow().multi_click.set(None);
-                }
-            }
-        });
-        window.on_mouse_event({
-            let geometry = self.geometry.clone();
-            move |_: &MouseUpEvent, phase, _, _| {
-                if phase.capture() {
-                    geometry.borrow().multi_click.set(None);
+            let state = self.state.clone();
+            move |_: &MouseUpEvent, phase, _, cx| {
+                if phase.bubble() {
+                    _ = state.update(cx, |state, cx| state.end_text_selection(cx));
                 }
             }
         });

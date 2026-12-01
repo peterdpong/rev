@@ -67,7 +67,7 @@ impl DiffView {
 
     pub(crate) fn is_selecting(&self, cx: &App) -> bool {
         let state = self.state.read(cx);
-        state.is_selecting_lines() || state.is_selecting_text(cx)
+        state.is_selecting_lines() || state.is_selecting_text()
     }
 
     pub(crate) fn sync_status(&mut self, status: DiffViewStatus, cx: &mut Context<Self>) {

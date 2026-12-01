@@ -71,7 +71,7 @@ fn unified_changes_keep_deletions_before_additions_and_source_selection(cx: &mut
             state.selected_lines(),
             Some(DiffLineRange::new("review.txt", DiffSide::Original, 2, 3))
         );
-        assert_eq!(state.selected_text(cx), "old one\nold two\n");
+        assert_eq!(state.selected_text(), "old one\nold two\n");
 
         state.set_mode(DiffMode::Split, cx);
         assert_eq!(state.list().logical_scroll_top().item_ix, 2);
@@ -92,7 +92,7 @@ fn unified_changes_keep_deletions_before_additions_and_source_selection(cx: &mut
             changes,
             [(Some(1), Some(1)), (Some(2), Some(2)), (None, Some(3))]
         );
-        assert_eq!(state.selected_text(cx), "old one\nold two\n");
+        assert_eq!(state.selected_text(), "old one\nold two\n");
     });
 }
 
@@ -139,7 +139,7 @@ fn context_disclosures_reveal_source_ranges_without_retargeting_selection(cx: &m
                 .count(),
             1
         );
-        assert_eq!(state.selected_text(cx), "line 14\nchanged 15\nline 16\n");
+        assert_eq!(state.selected_text(), "line 14\nchanged 15\nline 16\n");
 
         state.scroll_to_line(
             DiffLinePosition::new("review.txt", DiffSide::Original, 30),
@@ -208,7 +208,7 @@ fn context_disclosures_reveal_source_ranges_without_retargeting_selection(cx: &m
         assert_eq!(state.rows().len(), count);
         state.set_context_lines(Some(0), cx);
         assert_eq!(state.rows().len(), 4);
-        assert_eq!(state.selected_text(cx), "line 14\nchanged 15\nline 16\n");
+        assert_eq!(state.selected_text(), "line 14\nchanged 15\nline 16\n");
     });
 }
 
@@ -234,7 +234,7 @@ fn source_selection_clamps_ranges_and_preserves_original_bytes(cx: &mut TestAppC
             state.selected_lines(),
             Some(DiffLineRange::new("review.txt", DiffSide::Original, 1, 3))
         );
-        assert_eq!(state.selected_text(cx), "\t旧值  \r\n\r\nlast");
+        assert_eq!(state.selected_text(), "\t旧值  \r\n\r\nlast");
         state.set_selected_lines(
             Some(DiffLineRange::new(
                 "review.txt",
@@ -244,15 +244,15 @@ fn source_selection_clamps_ranges_and_preserves_original_bytes(cx: &mut TestAppC
             )),
             cx,
         );
-        assert_eq!(state.selected_text(cx), "\r\nlast");
+        assert_eq!(state.selected_text(), "\r\nlast");
         state.set_selected_lines(
             Some(DiffLineRange::new("review.txt", DiffSide::Original, 20, 30)),
             cx,
         );
         assert_eq!(state.selected_lines(), None);
-        assert_eq!(state.selected_text(cx), "");
+        assert_eq!(state.selected_text(), "");
         state.set_selected_lines(None, cx);
-        assert_eq!(state.selected_text(cx), "");
+        assert_eq!(state.selected_text(), "");
     });
 
     let deleted =
@@ -263,7 +263,7 @@ fn source_selection_clamps_ranges_and_preserves_original_bytes(cx: &mut TestAppC
             cx,
         );
         assert!(state.selected_lines().is_none());
-        assert_eq!(state.selected_text(cx), "");
+        assert_eq!(state.selected_text(), "");
     });
     let empty = cx.new(|cx| DiffState::new([document("", "")], cx));
     empty.update(cx, |state, cx| {
@@ -272,7 +272,7 @@ fn source_selection_clamps_ranges_and_preserves_original_bytes(cx: &mut TestAppC
             cx,
         );
         assert!(state.selected_lines().is_none());
-        assert_eq!(state.selected_text(cx), "");
+        assert_eq!(state.selected_text(), "");
     });
 }
 
@@ -385,18 +385,17 @@ fn user_line_selection_extends_on_one_side_and_replacement_resets_silently(
                 window,
                 cx,
             );
-            assert!(state.selection().has_local_selection(cx));
-            // Base clears local participation synchronously, before its queued
-            // notification reaches DiffState. Copy must stop immediately while
-            // the retained gutter anchor still supports a subsequent extension.
-            state.selection().set_local_selection(false, cx);
-            assert_eq!(state.selected_text(cx), "");
+            assert!(state.lines_active);
+            // Clearing the window's selection stops copying at once, while the
+            // retained gutter anchor still supports a subsequent extension.
+            state.clear_window_selection(cx);
+            assert_eq!(state.selected_text(), "");
             state.keyboard_select(1, true, window, cx);
             assert_eq!(
                 state.selected_lines(),
                 Some(DiffLineRange::new("review.txt", DiffSide::Original, 2, 3))
             );
-            assert_eq!(state.selected_text(cx), "old two\r\nold three");
+            assert_eq!(state.selected_text(), "old two\r\nold three");
             state.keyboard_select(-1, true, window, cx);
             assert_eq!(
                 state.selected_lines(),
@@ -417,7 +416,7 @@ fn user_line_selection_extends_on_one_side_and_replacement_resets_silently(
                 )
             );
             assert_eq!(
-                state.selected_text(cx),
+                state.selected_text(),
                 "old two\r\nold three\nnew one\r\nnew two\r\nnew three"
             );
             // Split columns are separate; changing side starts a new selection.
@@ -439,14 +438,14 @@ fn user_line_selection_extends_on_one_side_and_replacement_resets_silently(
                 Some(DiffLineRange::new("review.txt", DiffSide::Modified, 3, 3))
             );
             state.select_all(window, cx);
-            assert_eq!(state.selected_text(cx), "new one\r\nnew two\r\nnew three");
+            assert_eq!(state.selected_text(), "new one\r\nnew two\r\nnew three");
             state.set_files(
                 [fixture::document(Some(("replacement", "one\ntwo\n")), None)],
                 cx,
             );
             assert!(state.selected_lines().is_none());
-            assert!(!state.selection().has_local_selection(cx));
-            assert_eq!(state.selected_text(cx), "");
+            assert!(!state.lines_active);
+            assert_eq!(state.selected_text(), "");
             assert_eq!(state.list().logical_scroll_top().item_ix, 0);
             assert_eq!(
                 state.files()[0].original_path().unwrap().as_str(),
@@ -526,10 +525,7 @@ fn patch_navigation_and_selection_use_supplied_source_coordinates(cx: &mut TestA
                     200
                 ))
             );
-            assert_eq!(
-                state.selected_text(cx),
-                "context 100\nnew 101\ncontext 200\n"
-            );
+            assert_eq!(state.selected_text(), "context 100\nnew 101\ncontext 200\n");
             state.set_selected_lines(
                 Some(DiffLineRange::new(
                     "review.txt",

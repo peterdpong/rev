@@ -1,10 +1,10 @@
 use std::{cell::RefCell, rc::Rc};
 
+use crate::ui::test::TestWindowExt as _;
 use gpui::{
     AppContext as _, Context, Entity, IntoElement, Modifiers, ParentElement as _, Render,
     Styled as _, TestAppContext, VisualTestContext, Window, div, px,
 };
-use crate::ui::test::TestWindowExt as _;
 
 use super::{Diff, DiffLinePosition, DiffLineRange, DiffSide, DiffState, document::fixture};
 
@@ -97,7 +97,11 @@ fn unified_drag_from_deletion_follows_pointer_onto_its_paired_addition(cx: &mut 
         let state = host.read(cx).state.clone();
         state.update(cx, |state, cx| {
             state.set_files(
-                [fixture::modified("review.txt", "one\nold\nthree\n", "one\nnew\nthree\n")],
+                [fixture::modified(
+                    "review.txt",
+                    "one\nold\nthree\n",
+                    "one\nnew\nthree\n",
+                )],
                 cx,
             )
         });
