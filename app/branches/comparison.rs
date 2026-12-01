@@ -1,4 +1,3 @@
-use gpui_kit::prelude::*;
 use gpui_kit::*;
 use crate::ui::controls::*;
 use crate::ui::theme::*;
