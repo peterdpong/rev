@@ -30,6 +30,7 @@ direct removes one of the two moving layers and lets us choose when to update gp
 | 6 | `gpui-direct-overlays` | App-owned button, motion, popover, popup, focus trap and tooltip | 113 |
 | 7 | `gpui-direct-markdown` | PR description markdown on `pulldown-cmark` and gpui text | 118 |
 | 8 | `gpui-direct-text-field` | App-owned single-line text field from gpui's input example | 121 |
+| 9 | `gpui-direct-diff` | The diff off the kit: test queries, palette, scrollbars, text selection | 124 |
 
 ## Decisions
 
@@ -149,11 +150,36 @@ context menu, and the keyboard shortcuts cover it), caret blinking (the caret is
 the kit's soft focus ring (the border still takes the focus colour). `SELECTION` is now a theme
 constant.
 
+### D9. The diff (`gpui-direct-diff`, four commits).
+
+1. *Test queries.* The diff's tests found elements through the kit's observation layer.
+   `ui/observe.rs` wraps an element (`.test_support()`) and, in test builds only, records its
+   id path and bounds in the element's state, so records vanish with the element.
+   `ui::test::TestWindowExt` gives the same `find`, `find_all`, `within`, `click`, `drag`.
+2. *Palette, icons, buttons.* Colours come from `ui::theme` constants with the values
+   `theme::init` gave the kit (radius 6, mono size 13), four Lucide arrows were added, and fold
+   and conflict commands use a compact ghost `BaseButton`. `ui::theme::mono_font_family` now
+   probes for Menlo/Monaco/Courier New itself (once per process).
+3. *Scrollbars.* `ui/scrollbar.rs` (about 300 lines, versus the kit's 6,400 for scrollbar,
+   mask and bounce) draws a thin overlay thumb for `ListState`/`ScrollHandle` that shows while
+   scrolling or hovered and fades after 1.2 s, with thumb drag and track click. Sideways
+   trackpad motion is applied by a scroll handler on the diff body. **Dropped:** the elastic
+   bounce at the ends; scrolling stops at the edge.
+4. *Text selection.* The diff owns it: a press on code text (right of gutters) starts it,
+   dragging extends it with auto-scroll past the edges, double/triple-click select a
+   word/line, Shift extends, and ends snap to the nearest character boundary. Anchor and cursor
+   are the same encoded source keys as before, so copying is unchanged. `ui::selection` keeps a
+   per-window registry so other views still clear it. **Not ported:** touch selection handles,
+   and selecting across separate views (only the diff is selectable now that the PR
+   description isn't).
+
+*Caveat:* `origin/feat-diff-renderer-prototype` rewrites `native/diff` from an older base
+(Nov 11). These commits touch `app/diff/{mod,state,selection}.rs`, so merging the prototype
+later will conflict; the conflicts are mechanical (kit types swapped for app ones).
+
 ## What's left, in order
 
-1. **Diff:** its own selection, scroll bounce, button, scrollbar and theme colours instead of the
-   kit's.
-2. **Switch:** `gpui = { git = "https://github.com/zed-industries/zed", rev = "a36d485…" }`, remove
+1. **Switch:** `gpui = { git = "https://github.com/zed-industries/zed", rev = "a36d485…" }`, remove
    `extern crate gpui_kit as gpui`, drop gpui-kit. Then measure packages and build time.
 
 ## Manual checks
@@ -176,6 +202,11 @@ constant.
       text scrolls (branch 8)
 - [ ] Japanese/Chinese IME in both fields: marked text underline, candidate window position,
       Return to commit composition doesn't submit (branch 8)
+- [ ] Diff: drag-select across lines and copy, double/triple-click, Shift-click, auto-scroll
+      when dragging past the top/bottom, line-number drags still select lines (branch 9)
+- [ ] Diff scrollbars: appear on scroll, fade, drag the thumb, click the track; sideways
+      trackpad scroll in unwrapped mode (branch 9)
+- [ ] Diff fold/conflict buttons and colours look as before (branch 9)
 - [ ] PR description: headings, lists, task lists, links open the browser, inline code, fenced
       code colours, tables, quotes; a real PR template with HTML comments (branch 7)
 - [ ] Buttons: hover, pressed, disabled look; VoiceOver reads labels and disabled state (branch 6)
