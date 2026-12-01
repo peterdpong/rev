@@ -465,6 +465,8 @@ impl RenderOnce for Diff {
     }
 }
 
+pub(crate) const DIFF_END_PADDING: f32 = 48.;
+
 fn render_diff(
     props: Diff,
     state: &mut DiffState,
@@ -595,6 +597,9 @@ fn render_diff(
                             .id(("diff-file", row.file()))
                             .w_full()
                             .child(render_row(row, code.clone(), window, cx))
+                            .when(mode == DiffMode::Unified && ix + 1 == rows.len(), |row| {
+                                row.child(render_diff_end(cx))
+                            })
                             .into_any_element()
                     })
                     .when(soft_wrap, |list| list.w_full())
@@ -979,6 +984,17 @@ fn render_row(
             }
         }
     }
+}
+
+fn render_diff_end(cx: &App) -> AnyElement {
+    h_flex()
+        .w_full()
+        .h(px(DIFF_END_PADDING))
+        .justify_center()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground.opacity(0.7))
+        .child(t!("Diff.End").to_string())
+        .into_any_element()
 }
 
 fn render_hunk_separator(
