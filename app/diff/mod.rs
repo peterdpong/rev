@@ -40,10 +40,8 @@ use actions::*;
 use conflict::ConflictPart;
 use crate::ui::controls::BaseButton;
 use crate::ui::icon::{Icon, IconName};
-use gpui_kit::component::{
-    input::{Copy, SelectAll},
-    scroll::{ScrollableMask, Scrollbar},
-};
+use crate::ui::scrollbar::Scrollbar;
+use gpui_kit::component::input::{Copy, SelectAll};
 use presentation::FilePresentation;
 use selection::{CodeText, SelectionLayer};
 use state::{DisplayRow, FoldExpansion, LayoutKey, SelectedLines};
@@ -581,9 +579,7 @@ fn render_diff(
                 // single-axis wheel remapping. The sibling mask owns X input.
                 .when(!soft_wrap, |this| this.overflow_x_hidden())
                 .track_scroll(&horizontal)
-                .child(gpui_kit::base::ScrollBounce::new(
-                    "diff-bounce",
-                    &scrollbar,
+                .child(
                     list(scrollbar.clone(), move |ix, window, cx| {
                         let row = &rows[ix];
                         div()
@@ -595,7 +591,7 @@ fn render_diff(
                     .when(soft_wrap, |list| list.w_full())
                     .when(!soft_wrap, |list| list.w(content_width).min_w_full())
                     .h_full(),
-                ))
+                )
                 .into_any_element(),
             scrollbar.clone(),
             horizontal.clone(),
@@ -618,14 +614,24 @@ fn render_diff(
             ))
         })
         .when(has_rows && !soft_wrap, |this| {
-            this.child(
-                ScrollableMask::new(Axis::Horizontal, &horizontal).id("diff-horizontal-wheel"),
-            )
+            // The horizontal container clips without scrolling so GPUI doesn't
+            // turn vertical wheel motion into horizontal; X motion lands here.
+            let horizontal = horizontal.clone();
+            this.on_scroll(move |event, window, _| {
+                let delta = event.delta.pixel_delta(window.line_height()).x;
+                if delta == px(0.) {
+                    return;
+                }
+                let mut offset = horizontal.offset();
+                offset.x = (offset.x + delta).clamp(-horizontal.max_offset().x, px(0.));
+                horizontal.set_offset(offset);
+                window.refresh();
+            })
         })
         .when(has_rows, |this| {
-            this.child(Scrollbar::vertical(&scrollbar))
+            this.child(Scrollbar::vertical("diff-vertical-scrollbar", &scrollbar))
                 .when(!soft_wrap, |this| {
-                    this.child(Scrollbar::horizontal(&horizontal))
+                    this.child(Scrollbar::horizontal("diff-horizontal-scrollbar", &horizontal))
                 })
         })
         // Track line drags anywhere over the diff, not just the gutter.

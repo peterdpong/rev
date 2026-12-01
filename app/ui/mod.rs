@@ -13,6 +13,7 @@ pub mod markdown;
 pub mod motion;
 pub mod observe;
 pub mod popover;
+pub mod scrollbar;
 pub mod selection;
 pub mod shell;
 pub mod theme;
