@@ -1,0 +1,96 @@
+# Moving off gpui_kit onto Zed's gpui
+
+Goal: the app depends on Zed's `gpui` directly and on nothing from gpui_kit (`gpui-pre`,
+`gpui-base`, `gpui-component`, `gpui-kit-assets`). This file records the branches, the decisions
+made along the way and what's left. Each branch builds on the previous one and passes
+`cargo test --bin rev`.
+
+## Why
+
+gpui_kit is pre-1.0 (0.8 → 0.12 broke things) and pins its own snapshot of gpui
+(`gpui-pre = "=0.3.15"`, Zed at `a36d485`). Every gpui fix reaches us only when the kit cuts a
+new snapshot, bundled with its own breaking changes. The app uses a small part of it: one
+filter field, two form fields, a couple of popovers, a markdown view and the diff.
+
+Upstream gpui is not stable either (pre-1.0, no semver, git-only for current versions). Going
+direct removes one of the two moving layers and lets us choose when to update gpui.
+
+`gpui-base` can't be kept: it is pinned to `gpui-pre` (or the kit's `gpui-fast`), and a Cargo
+`[patch]` can't substitute a differently named crate. So everything goes.
+
+## Branches
+
+| # | Branch | Stage | Tests |
+|---|---|---|---|
+| 1 | `chore-app-layout` (draft PR #40) | Move `native/` to `app/`, flatten `native/app/`, group `ui/` and `branches/` | 106 |
+| 2 | `ui-kit-adapters` (draft PR #41) | Feature modules reach the kit only through `app/ui/` | 106 |
+| 3 | `deps-gpui-kit-0.12` (draft PR #42) | gpui-kit 0.8.1 → 0.12.0, whose gpui is the Zed commit we'll pin | 106 |
+| 4 | `gpui-direct-icons` | App-owned icons, title bar and window options | 107 |
+| 5 | `gpui-direct-syntax` | App-owned tree-sitter grammars, queries and syntax colours | 109 |
+
+## Decisions
+
+### D1. Depend on Zed's gpui, pinned by git to `a36d485`.
+
+`gpui-pre` 0.3.15 is a snapshot of exactly that commit, so the final switch should change no
+gpui APIs; later updates are deliberate pin bumps. crates.io `gpui` 0.2.2 is too old: it lacks
+`app_owns_titlebar_drag` and `aria_label`, which the app uses.
+
+*Ruled out:* keeping `gpui-base` (pinned to `gpui-pre`, see "Why") and staying on gpui_kit with
+only gpui-component removed (the earlier plan; measured saving was about 26 packages).
+
+### D2. Keep the three existing PRs (#40–#42).
+
+The file moves and the `ui/` seam are needed either way. The 0.12 upgrade matters because its
+gpui snapshot is the Zed commit we pin, so the switch at the end is API-neutral. The earlier
+branches without PRs (`ui-own-icons`, `ui-base-overlays-markdown`, `ui-base-input`,
+`docs-gpui-kit-migration`) were deleted: they moved code onto gpui-base, which is now also going.
+Their icons and title bar commit was carried over unchanged as `gpui-direct-icons`.
+
+### D3. Own the icons and the title bar (`gpui-direct-icons`).
+
+29 Lucide SVGs embedded with `include_bytes!` (ISC licence kept beside them) and a small `Icon`
+element. The title bar ports the kit's macOS behaviour: drag to move, double-click to zoom,
+presses on controls don't move the window. Linux now asks for server-side decorations instead of
+the kit's hand-drawn buttons. The title bar still calls two gpui-base selection helpers; they go
+with the diff's selection (step 5 below).
+
+### D4. Own syntax highlighting (`app/syntax/`).
+
+The grammar crates are now direct dependencies (rust, javascript, typescript/tsx, python, json,
+markdown; the same six the kit features enabled, plus json which it always had). The kit's tuned
+`highlights.scm` files are copied unchanged under Apache-2.0 with provenance in
+`app/syntax/README.md`, so captures are identical. Colours are the kit's default dark syntax
+theme, written out in `syntax::style`, with the same `keyword.control` → `keyword` fallback.
+
+*Kept as before:* no language injections; each diff hunk is parsed on its own.
+
+*Still on the kit:* the PR description's code blocks are highlighted by the kit's `TextView`
+until the markdown step replaces it, so the kit's `tree-sitter-*` features stay on until then.
+
+### D5. Text fields start from gpui's `examples/input.rs`, not a copy of gpui-base's input.
+
+You chose this. gpui's example already implements `EntityInputHandler`, which is what IME needs.
+We build a single-line field with only what the app uses.
+
+## What's left, in order
+
+1. **Overlays:** popover, popup, focus trap and tooltip on gpui's `anchored()`/`deferred()` and
+   `.tooltip()`.
+2. **Markdown:** `pulldown-cmark` and a small renderer on `StyledText`, with code blocks
+   highlighted by `app/syntax`.
+3. **Text field** (from gpui's input example). Needs a manual IME check.
+4. **Diff:** its own selection, scroll bounce, button, scrollbar and theme colours instead of the
+   kit's.
+5. **Switch:** `gpui = { git = "https://github.com/zed-industries/zed", rev = "a36d485…" }`, remove
+   `extern crate gpui_kit as gpui`, drop gpui-kit. Then measure packages and build time.
+
+## Manual checks
+
+`cargo test` doesn't render pixels or exercise the platform, so check these in the real window:
+
+- [ ] Icons: header pills, sidebar, file tree status icons, folder open/close (branch 4)
+- [ ] Title bar: drag, double-click zoom, controls in the bar click on first press, full-screen
+      inset (branch 4)
+- [ ] Diff syntax colours look the same as before in Rust, TS/TSX, JS, Python, JSON and Markdown
+      files (branch 5)
