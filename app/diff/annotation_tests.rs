@@ -4,7 +4,7 @@ use gpui::{
     AppContext as _, Context, Entity, IntoElement, Modifiers, ParentElement as _, Render,
     Styled as _, TestAppContext, VisualTestContext, Window, div, px,
 };
-use gpui_kit::test::TestWindowExt as _;
+use crate::ui::test::TestWindowExt as _;
 
 use super::{Diff, DiffLinePosition, DiffLineRange, DiffSide, DiffState, document::fixture};
 

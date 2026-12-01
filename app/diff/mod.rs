@@ -32,7 +32,7 @@ use gpui::{
     StatefulInteractiveElement as _, StyleRefinement, Styled, TextRun, Window, div, list, point,
     prelude::FluentBuilder as _, px, rgb,
 };
-use gpui_kit::base::TestSupportExt as _;
+use crate::ui::observe::ObserveExt as _;
 use rust_i18n::t;
 
 use actions::*;

@@ -11,6 +11,7 @@ pub mod icon;
 pub mod input;
 pub mod markdown;
 pub mod motion;
+pub mod observe;
 pub mod popover;
 pub mod selection;
 pub mod shell;
