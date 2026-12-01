@@ -49,8 +49,8 @@ fn bind_shortcuts(cx: &mut App) {
         KeyBinding::new("escape", ClosePopover, Some("RevPopover")),
         KeyBinding::new("cmd-enter", Submit, Some("RevPopover")),
         KeyBinding::new("escape", ClosePopover, Some("Rev")),
-        KeyBinding::new("cmd-enter", Submit, Some("RevPopover > Input")),
-        KeyBinding::new("escape", ClosePopover, Some("RevPopover > Input")),
+        KeyBinding::new("cmd-enter", Submit, Some("RevPopover > TextField")),
+        KeyBinding::new("escape", ClosePopover, Some("RevPopover > TextField")),
     ]);
 }
 

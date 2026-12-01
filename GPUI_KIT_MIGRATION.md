@@ -29,6 +29,7 @@ direct removes one of the two moving layers and lets us choose when to update gp
 | 5 | `gpui-direct-syntax` | App-owned tree-sitter grammars, queries and syntax colours | 109 |
 | 6 | `gpui-direct-overlays` | App-owned button, motion, popover, popup, focus trap and tooltip | 113 |
 | 7 | `gpui-direct-markdown` | PR description markdown on `pulldown-cmark` and gpui text | 118 |
+| 8 | `gpui-direct-text-field` | App-owned single-line text field from gpui's input example | 121 |
 
 ## Decisions
 
@@ -73,7 +74,7 @@ until the markdown step replaces it, so the kit's `tree-sitter-*` features stay 
 ### D5. Text fields start from gpui's `examples/input.rs`, not a copy of gpui-base's input.
 
 You chose this. gpui's example already implements `EntityInputHandler`, which is what IME needs.
-We build a single-line field with only what the app uses.
+We build a single-line field with only what the app uses. Done in branch 8, see D8.
 
 ### D6. Own the button, motion, popover, popup, focus trap and tooltip (`gpui-direct-overlays`).
 
@@ -123,12 +124,36 @@ The kit's `tree-sitter-*` features are now off; the grammars are only the app's 
 dependencies. The language-name helper moved from `diff/` to `syntax/`, since markdown fences
 use it too.
 
+### D8. The text field (`gpui-direct-text-field`).
+
+`ui/input.rs` (about 1,000 lines with tests) keeps the API callers used: `text_field_state`,
+`text_field(..).id().prefix().cleanable().focus_bordered().disabled().aria_label()`, `value()`
+and `set_value()`, and observers are notified on every edit. On top of the gpui example:
+
+- Keys (macOS conventions): Option/Cmd movement and selection, Option-Backspace and
+  Cmd-Backspace, Ctrl-A/E/B/F/D/W, Up/Down to the ends, Cmd-Z / Cmd-Shift-Z, Cmd-X/C/V, and
+  Ctrl-Cmd-Space for the character palette.
+- Undo: one step per discrete edit; consecutive typing joins one step, and an IME composition
+  is one step.
+- Mouse: click to place, drag or Shift-click to select, double-click selects a word,
+  triple-click selects all.
+- Long text scrolls horizontally to keep the cursor in view, and IME candidate windows follow
+  the scroll.
+- Pasted newlines become spaces. Disabled fields ignore input, leave the tab order and dim.
+- Accessibility: `Role::TextInput` with the label, value and placeholder.
+- The key context is now `TextField` (was the kit's `Input`), so the popover's Escape and
+  Cmd-Enter bindings in `rev.rs` use `RevPopover > TextField`.
+
+*Dropped:* the right-click Cut/Copy/Paste menu (the kit drew a native NSMenu; gpui has no
+context menu, and the keyboard shortcuts cover it), caret blinking (the caret is solid), and
+the kit's soft focus ring (the border still takes the focus colour). `SELECTION` is now a theme
+constant.
+
 ## What's left, in order
 
-1. **Text field** (from gpui's input example). Needs a manual IME check.
-2. **Diff:** its own selection, scroll bounce, button, scrollbar and theme colours instead of the
+1. **Diff:** its own selection, scroll bounce, button, scrollbar and theme colours instead of the
    kit's.
-3. **Switch:** `gpui = { git = "https://github.com/zed-industries/zed", rev = "a36d485…" }`, remove
+2. **Switch:** `gpui = { git = "https://github.com/zed-industries/zed", rev = "a36d485…" }`, remove
    `extern crate gpui_kit as gpui`, drop gpui-kit. Then measure packages and build time.
 
 ## Manual checks
@@ -146,6 +171,11 @@ use it too.
       Escape, click outside, focus returns to the trigger, Tab stays inside the branch popover,
       fade in/out (branch 6)
 - [ ] PR description hover card still opens and fades (branch 6)
+- [ ] File filter and branch/PR fields: typing, selection by mouse and keys, undo, paste, clear
+      button, focus border, disabled while submitting, Escape and Cmd-Enter in the popover, long
+      text scrolls (branch 8)
+- [ ] Japanese/Chinese IME in both fields: marked text underline, candidate window position,
+      Return to commit composition doesn't submit (branch 8)
 - [ ] PR description: headings, lists, task lists, links open the browser, inline code, fenced
       code colours, tables, quotes; a real PR template with HTML comments (branch 7)
 - [ ] Buttons: hover, pressed, disabled look; VoiceOver reads labels and disabled state (branch 6)

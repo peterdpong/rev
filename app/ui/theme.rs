@@ -22,6 +22,8 @@ pub const SELECTED_BORDER: u32 = 0x505050;
 pub const TEXT: u32 = 0xececec;
 pub const MUTED: u32 = 0xa1a1a1;
 pub const FOCUS: u32 = 0x9b9b9b;
+/// Selected text, translucent so the text stays readable.
+pub const SELECTION: u32 = 0x1f6feb40;
 
 // Semantic colors stay saturated, independently of the neutral surface palette.
 pub const SUCCESS: u32 = 0x28c76f;
@@ -60,7 +62,7 @@ pub fn init(cx: &mut App) {
         theme.input = rgb(CONTROL_BORDER).into();
         theme.ring = rgb(FOCUS).into();
         theme.caret = rgb(TEXT).into();
-        theme.selection = rgba(0x1f6feb40).into();
+        theme.selection = rgba(SELECTION).into();
 
         theme.primary = rgb(TEXT).into();
         theme.primary_foreground = rgb(BG).into();

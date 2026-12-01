@@ -25,6 +25,7 @@ pub mod test;
 /// kit theme's mode.
 pub fn init(cx: &mut gpui::App) {
     gpui_kit::init(cx);
+    input::init(cx);
     popover::init(cx);
     tooltip::init(cx);
 }

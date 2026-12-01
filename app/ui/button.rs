@@ -3,7 +3,7 @@
 //! Callers supply every visual through GPUI's `Styled` API.
 use gpui::prelude::*;
 use gpui::{
-    AbsoluteLength, AnyElement, App, Bounds, ClickEvent, Div, Element, ElementId, GlobalElementId,
+    AnyElement, App, Bounds, ClickEvent, Div, Element, ElementId, GlobalElementId,
     InspectorElementId, Interactivity, LayoutId, MouseButton, Pixels, Role, SharedString, Stateful,
     StyleRefinement, Window, accesskit, div, relative,
 };
@@ -150,8 +150,8 @@ impl RenderOnce for Button {
 
         #[cfg(test)]
         let border = {
-            let width = |edge: Option<AbsoluteLength>| match edge {
-                Some(AbsoluteLength::Pixels(px)) => px,
+            let width = |edge: Option<gpui::AbsoluteLength>| match edge {
+                Some(gpui::AbsoluteLength::Pixels(px)) => px,
                 _ => gpui::px(0.),
             };
             let edges = &style.border_widths;
