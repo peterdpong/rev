@@ -28,14 +28,6 @@ impl StickyHeader {
     }
 }
 
-impl IntoElement for StickyHeader {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
-
 impl Element for StickyHeader {
     type RequestLayoutState = ();
     type PrepaintState = Option<ContentMask<Pixels>>;
