@@ -21,12 +21,13 @@ pub use state::{DiffEvent, DiffState};
 use std::{collections::HashMap, rc::Rc, sync::Arc};
 
 use crate::ui::theme::{
-    CONTROL_RADIUS, DIFF_ADDED_BG, DIFF_ADDED_EMPHASIS, DIFF_DELETED_BG, DIFF_DELETED_EMPHASIS,
-    HOVER, MUTED, TEXT, UI_SPACING,
+    BG, BLUE, BORDER, CONTROL_RADIUS, DANGER, DIFF_ADDED_BG, DIFF_ADDED_EMPHASIS, DIFF_DELETED_BG,
+    DIFF_DELETED_EMPHASIS, HOVER, MUTED, SUBPANEL, SUCCESS, TEXT, UI_SPACING, color,
+    mono_font_family, selection_color,
 };
 
 use gpui::{
-    AnyElement, App, Axis, ClickEvent, ClipboardItem, Context, ElementId, Entity, Focusable as _,
+    AnyElement, App, Axis, FontWeight, ClickEvent, ClipboardItem, Context, ElementId, Entity, Focusable as _,
     HighlightStyle, Hsla, InteractiveElement as _, IntoElement, KeyBinding, ListOffset,
     MouseButton, ParentElement as _, Pixels, RenderOnce, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, TextRun, Window, div, list, point,
@@ -37,13 +38,11 @@ use rust_i18n::t;
 
 use actions::*;
 use conflict::ConflictPart;
+use crate::ui::controls::BaseButton;
+use crate::ui::icon::{Icon, IconName};
 use gpui_kit::component::{
-    ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _,
-    button::{Button, ButtonVariants as _},
-    h_flex,
     input::{Copy, SelectAll},
     scroll::{ScrollableMask, Scrollbar},
-    v_flex,
 };
 use presentation::FilePresentation;
 use selection::{CodeText, SelectionLayer};
@@ -472,8 +471,8 @@ fn render_diff(
     state.set_window(window.window_handle().window_id());
     state.ensure_presentation(cx);
     let rem = window.rem_size();
-    let font_size = rem * (f32::from(cx.theme().mono_font_size) / 16.);
-    let font_family = cx.theme().mono_font_family.clone();
+    let font_size = rem * (13. / 16.);
+    let font_family = mono_font_family(cx);
     let row_height = font_size * 1.6;
     let digits = state
         .files()
@@ -507,9 +506,7 @@ fn render_diff(
                 &font_family,
                 gutter_width,
                 mode,
-                window,
-                cx,
-            )
+                window)
         };
         state.set_content_width(width);
     }
@@ -768,18 +765,21 @@ fn render_diff(
         .key_context("RevDiff")
         .role(gpui::accesskit::Role::Document)
         .aria_label(label);
-    v_flex()
+    column_flex()
         .id(("diff", cx.entity_id()))
         .size_full()
         .min_w_0()
         .min_h_0()
-        .bg(cx.theme().background)
-        .text_color(cx.theme().foreground)
+        .bg(color(BG))
+        .text_color(color(TEXT))
         .text_sm()
         .border_1()
-        .border_color(cx.theme().border)
+        .border_color(color(BORDER))
         .child(body)
-        .refine_style(&props.style)
+        .map(|mut this| {
+            gpui::Refineable::refine(this.style(), &props.style);
+            this
+        })
         .into_any_element()
 }
 
@@ -859,7 +859,6 @@ fn measure_code_width(
     gutter_width: Pixels,
     mode: DiffMode,
     window: &mut Window,
-    cx: &App,
 ) -> Pixels {
     // Glyph widths vary within a font, so shape several candidates rather
     // than trusting the single widest by cell count.
@@ -897,7 +896,7 @@ fn measure_code_width(
                     &[TextRun {
                         len: text.len(),
                         font: font.clone(),
-                        color: cx.theme().foreground,
+                        color: color(TEXT),
                         background_color: None,
                         underline: None,
                         strikethrough: None,
@@ -918,9 +917,9 @@ fn render_row(
 ) -> AnyElement {
     match row {
         DisplayRow::File(file) => render_file_header(*file, &code, false, window, cx),
-        DisplayRow::Notice(file) => render_notice(&code.files[*file], cx),
-        DisplayRow::Hunk { file, hunk } => render_hunk_separator(*file, *hunk, &code, cx),
-        DisplayRow::Fold { file, pairs } => render_fold(*file, pairs.clone(), &code, cx),
+        DisplayRow::Notice(file) => render_notice(&code.files[*file]),
+        DisplayRow::Hunk { file, hunk } => render_hunk_separator(*file, *hunk, &code),
+        DisplayRow::Fold { file, pairs } => render_fold(*file, pairs.clone(), &code),
         DisplayRow::Conflict {
             file,
             conflict,
@@ -933,7 +932,7 @@ fn render_row(
             changed,
         } => {
             if code.mode == DiffMode::Split && !code.files[*file].is_single_column() {
-                h_flex()
+                row_flex()
                     .items_stretch()
                     .w_full()
                     .child(render_cell(
@@ -982,15 +981,14 @@ fn render_hunk_separator(
     file: usize,
     hunk: usize,
     code: &CodePresentation,
-    cx: &App,
 ) -> AnyElement {
     let hunks = code.files[file].hunks();
-    let row = h_flex()
+    let row = row_flex()
         .w_full()
         .px_3()
-        .bg(cx.theme().muted.opacity(0.35))
+        .bg(color(HOVER).opacity(0.35))
         .text_xs()
-        .text_color(cx.theme().muted_foreground);
+        .text_color(color(MUTED));
     match code.hunk_separator {
         DiffHunkSeparator::Metadata => row
             .h_6()
@@ -1013,7 +1011,6 @@ fn render_fold(
     file: usize,
     pairs: std::ops::Range<usize>,
     code: &CodePresentation,
-    cx: &App,
 ) -> AnyElement {
     let document = &code.files[file];
     // A fold bordering the hunk start has no source above it, and one
@@ -1030,45 +1027,46 @@ fn render_fold(
     let expand = |id: (&'static str, usize), expansion: FoldExpansion| {
         let state = code.state.clone();
         let pairs = pairs.clone();
-        Button::new(id)
-            .ghost()
-            .xsmall()
+        ghost_button(id)
             .w_auto()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(color(MUTED))
             .on_click(move |_, _, cx| {
                 state.update(cx, |state, cx| {
                     state.expand_fold(file, pairs.clone(), expansion, cx)
                 })
             })
     };
-    h_flex()
+    row_flex()
         .w_full()
         .h_6()
         .px(px(UI_SPACING))
         .gap(px(UI_SPACING))
-        .bg(cx.theme().muted.opacity(0.35))
+        .bg(color(HOVER).opacity(0.35))
         .when(partial && expands_down, |this| {
             this.child(
                 expand(("expand-down", pairs.start), FoldExpansion::Down)
-                    .icon(IconName::ArrowDown)
+                    .child(Icon::new(IconName::ArrowDown).size(px(12.)))
                     .accessibility_label(t!("Diff.ExpandBelow", count = lines).to_string()),
             )
         })
         .when(partial && expands_up, |this| {
             this.child(
                 expand(("expand-up", pairs.start), FoldExpansion::Up)
-                    .icon(IconName::ArrowUp)
+                    .child(Icon::new(IconName::ArrowUp).size(px(12.)))
                     .accessibility_label(t!("Diff.ExpandAbove", count = lines).to_string()),
             )
         })
         .child(
             expand(("expand", pairs.start), FoldExpansion::All)
-                .icon(match (expands_up, expands_down) {
-                    (true, false) => IconName::ChevronUp,
-                    (false, true) => IconName::ChevronDown,
-                    _ => IconName::ChevronsUpDown,
-                })
-                .label(t!("Diff.UnchangedLines", count = pairs.len()).to_string())
+                .child(
+                    Icon::new(match (expands_up, expands_down) {
+                        (true, false) => IconName::ChevronUp,
+                        (false, true) => IconName::ChevronDown,
+                        _ => IconName::ChevronsUpDown,
+                    })
+                    .size(px(12.)),
+                )
+                .child(t!("Diff.UnchangedLines", count = pairs.len()).to_string())
                 .accessibility_label(t!("Diff.ExpandLines", count = pairs.len()).to_string()),
         )
         .into_any_element()
@@ -1088,25 +1086,23 @@ fn render_conflict(
     let resolution = code.state.read(cx).conflict_resolution(document.path(), ix);
     let choose = |id: &'static str, label: String, resolution: Option<DiffConflictResolution>| {
         let state = code.state.clone();
-        Button::new((id, ix))
-            .ghost()
-            .xsmall()
+        ghost_button((id, ix))
             .w_auto()
-            .label(label)
+            .child(label)
             .on_click(move |_, _, cx| {
                 state.update(cx, |state, cx| {
                     state.choose_conflict(file, ix, resolution, cx)
                 })
             })
     };
-    let row = h_flex()
+    let row = row_flex()
         .w_full()
         .h_6()
         .px_3()
         .gap_2()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
-        .bg(conflict_tint(Some(part), cx).opacity(0.25));
+        .text_color(color(MUTED))
+        .bg(conflict_tint(Some(part)).opacity(0.25));
     if let Some(resolution) = resolution {
         let label = match resolution {
             DiffConflictResolution::Current => t!("Diff.AcceptedCurrent"),
@@ -1114,7 +1110,7 @@ fn render_conflict(
             _ => t!("Diff.AcceptedBoth"),
         };
         return row
-            .bg(cx.theme().muted.opacity(0.35))
+            .bg(color(HOVER).opacity(0.35))
             .child(label.to_string())
             .child(choose(
                 "undo-resolution",
@@ -1129,7 +1125,7 @@ fn render_conflict(
         ConflictPart::Incoming => t!("Diff.IncomingChange"),
     };
     let label = conflict.label(part).clone();
-    row.child(div().font_medium().child(title.to_string()))
+    row.child(div().font_weight(FontWeight::MEDIUM).child(title.to_string()))
         .when(!label.is_empty(), |this| this.child(label))
         .when(part == ConflictPart::Current, |this| {
             this.child(div().flex_1())
@@ -1153,11 +1149,11 @@ fn render_conflict(
 }
 
 /// The color that marks lines of a conflict part.
-fn conflict_tint(part: Option<ConflictPart>, cx: &App) -> Hsla {
+fn conflict_tint(part: Option<ConflictPart>) -> Hsla {
     match part {
-        Some(ConflictPart::Current) => cx.theme().success,
-        Some(ConflictPart::Incoming) => cx.theme().info,
-        _ => cx.theme().muted_foreground,
+        Some(ConflictPart::Current) => color(SUCCESS),
+        Some(ConflictPart::Incoming) => color(BLUE),
+        _ => color(MUTED),
     }
 }
 
@@ -1174,8 +1170,8 @@ fn render_file_header(
             .into_any_element();
     }
     let document = &code.files[file];
-    let foreground = cx.theme().muted_foreground;
-    let border = cx.theme().border;
+    let foreground = color(MUTED);
+    let border = color(BORDER);
     let collapsed = code.state.read(cx).is_file_collapsed(document.path());
     let follows_collapsed = file.checked_sub(1).is_some_and(|previous| {
         code.state
@@ -1210,17 +1206,17 @@ fn render_file_header(
             _ => None,
         };
         let statistics = !document.is_single_column();
-        h_flex()
+        row_flex()
             .w_full()
             .min_w_0()
             .gap_2()
             .children(prefix)
             .child(
-                h_flex()
+                row_flex()
                     .min_w_0()
                     .flex_1()
                     .gap_2()
-                    .child(div().min_w_0().truncate().font_medium().child(name))
+                    .child(div().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(name))
                     .when_some(title_suffix, |this, suffix| {
                         this.child(div().flex_shrink_0().child(suffix))
                     }),
@@ -1245,23 +1241,23 @@ fn render_file_header(
     };
     let state = code.state.clone();
     let name = document.path().clone();
-    v_flex()
+    column_flex()
         .id("file-header")
         .w_full()
         .when(file > 0 && !sticky && !follows_collapsed, |this| {
             this.border_t_1()
         })
-        .bg(cx.theme().list_head)
+        .bg(color(SUBPANEL))
         .border_b_1()
         .border_color(border)
         .child(
-            h_flex()
+            row_flex()
                 .relative().left(header_offset).w(header_width)
                 .min_w_0()
                 .p(px(UI_SPACING))
                 .gap(px(UI_SPACING))
                 .child(
-                    gpui_kit::base::Button::new("collapse-file")
+                    BaseButton::new("collapse-file")
                         .size(px(24.))
                         .flex_shrink_0()
                         .rounded(px(CONTROL_RADIUS))
@@ -1317,10 +1313,10 @@ fn file_annotations(
 }
 
 /// Summarizes a file without source rows: binary, metadata-only or empty.
-fn render_notice(file: &DiffFile, cx: &App) -> AnyElement {
+fn render_notice(file: &DiffFile) -> AnyElement {
     if let Some(message) = file.notice() {
         return div().w_full().px_3().py_3().text_sm()
-            .text_color(cx.theme().muted_foreground).child(message.clone()).into_any_element();
+            .text_color(color(MUTED)).child(message.clone()).into_any_element();
     }
     let message = if !file.has_changes() {
         t!("Diff.NoChanges")
@@ -1331,13 +1327,13 @@ fn render_notice(file: &DiffFile, cx: &App) -> AnyElement {
     } else {
         t!("Diff.EmptyFile")
     };
-    v_flex()
+    column_flex()
         .w_full()
         .px_3()
         .py_2()
         .gap_1()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(color(MUTED))
         .children(
             file.extended_headers()
                 .iter()
@@ -1353,7 +1349,6 @@ fn render_gutter(
     side: DiffSide,
     ix: Option<usize>,
     code: &CodePresentation,
-    cx: &App,
 ) -> AnyElement {
     let hover = matches!(
         code.hover_highlight,
@@ -1369,7 +1364,7 @@ fn render_gutter(
         .w(code.gutter_width)
         .pr_1()
         .when(hover, |this| {
-            this.hover(|this| this.bg(cx.theme().list_hover))
+            this.hover(|this| this.bg(color(HOVER)))
         })
         .when_some(ix, |this, ix| {
             let position = code.position(file, side, ix);
@@ -1388,8 +1383,8 @@ fn render_gutter(
                     .items_center()
                     .justify_end()
                     .text_size(code.font_size)
-                    .text_color(cx.theme().muted_foreground)
-                    .hover(|this| this.text_color(cx.theme().foreground))
+                    .text_color(color(MUTED))
+                    .hover(|this| this.text_color(color(TEXT)))
                     .role(gpui::accesskit::Role::Button)
                     .aria_label(
                         t!(
@@ -1460,15 +1455,15 @@ fn render_cell(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    let cell = v_flex()
+    let cell = column_flex()
         .w(code.column_width)
         .min_w_0()
         .flex_shrink_0()
         .when(side == DiffSide::Original, |this| {
-            this.border_r_1().border_color(cx.theme().border)
+            this.border_r_1().border_color(color(BORDER))
         })
         .when(ix.is_none(), |this| {
-            this.bg(cx.theme().muted.opacity(0.3))
+            this.bg(color(HOVER).opacity(0.3))
                 .child(div().h(code.row_height))
         });
     let Some(ix) = ix else {
@@ -1535,7 +1530,7 @@ fn render_unified_cell(
             Some((DiffSide::Modified, modified)),
         ]
     };
-    v_flex()
+    column_flex()
         .w(if single_column {
             code.content_width
         } else {
@@ -1572,7 +1567,6 @@ fn line_highlights(
     selected: bool,
     inline_background: Hsla,
     code: &CodePresentation,
-    cx: &App,
 ) -> Vec<(std::ops::Range<usize>, HighlightStyle)> {
     let line = &code.files[file].lines(side)[ix];
     let presentation = code.presentations.get(file).and_then(Option::as_ref);
@@ -1597,7 +1591,7 @@ fn line_highlights(
         highlights.push((
             0..line.display().len(),
             HighlightStyle {
-                background_color: Some(cx.theme().selection),
+                background_color: Some(selection_color()),
                 ..Default::default()
             },
         ));
@@ -1612,7 +1606,6 @@ fn annotation_bar(
     ix: usize,
     left: Pixels,
     code: &CodePresentation,
-    cx: &App,
 ) -> Option<AnyElement> {
     let selected = code
         .selected
@@ -1633,7 +1626,7 @@ fn annotation_bar(
             .absolute()
             .left(left + middle - px(1.5))
             .w(px(3.))
-            .bg(cx.theme().selection.alpha(1.))
+            .bg(selection_color().alpha(1.))
             .map(|this| match (first, last) {
                 (true, _) => this.top(middle).bottom_0(),
                 (_, true) => this.top_0().h(middle),
@@ -1650,7 +1643,6 @@ fn add_annotation_button(
     ix: usize,
     left: Pixels,
     code: &CodePresentation,
-    cx: &App,
 ) -> Option<AnyElement> {
     code.on_add_annotation.as_ref()?;
     let position = code.position(file, side, ix);
@@ -1670,8 +1662,8 @@ fn add_annotation_button(
             .flex()
             .items_center()
             .justify_center()
-            .rounded(cx.theme().radius)
-            .bg(cx.theme().selection.alpha(1.))
+            .rounded(px(CONTROL_RADIUS))
+            .bg(selection_color().alpha(1.))
             .text_color(gpui::white())
             .map(|this| match &code.drag_anchor {
                 // During a drag, show only the starting button.
@@ -1683,7 +1675,7 @@ fn add_annotation_button(
             })
             .role(gpui::accesskit::Role::Button)
             .aria_label(t!("Diff.AddAnnotation", line = position.line()).to_string())
-            .child(Icon::new(IconName::Plus).xsmall())
+            .child(Icon::new(IconName::Plus).size(px(12.)))
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 state.update(cx, |state, cx| {
                     state.begin_line_selection(position.clone(), false, window, cx);
@@ -1717,11 +1709,11 @@ fn code_line(
         })
         .flatten();
     let status = if conflict_part.is_some() {
-        conflict_tint(conflict_part, cx)
+        conflict_tint(conflict_part)
     } else if side == DiffSide::Original {
-        cx.theme().danger
+        color(DANGER)
     } else {
-        cx.theme().success
+        color(SUCCESS)
     };
     let (line_background, inline_background) = if conflict_part.is_some() {
         (status.opacity(0.16), status.opacity(0.32))
@@ -1738,8 +1730,7 @@ fn code_line(
                 .flatten()
                 .any(|(side, ix)| ix.is_some_and(|ix| code.is_selected(file, *side, ix))));
     let highlights = line_highlights(
-        file, side, ix, changed, selected, inline_background, &code, cx,
-    );
+        file, side, ix, changed, selected, inline_background, &code);
     // An unchanged Unified row shows one source line for both sides; follow
     // the side a text selection started on so its offsets stay consistent.
     let (text_side, text_ix) = if code.mode == DiffMode::Unified
@@ -1797,7 +1788,7 @@ fn code_line(
             .text_color(if changed {
                 status
             } else {
-                cx.theme().muted_foreground
+                color(MUTED)
             })
             .child(match (changed && conflict_part.is_none(), side) {
                 (false, _) => " ",
@@ -1814,9 +1805,9 @@ fn code_line(
         DiffHoverHighlight::Line | DiffHoverHighlight::Both
     );
     let add_left = gutters_width + code.rem / 2.;
-    let bar = annotation_bar(file, side, ix, add_left, &code, cx);
-    let add_button = add_annotation_button(file, side, ix, add_left, &code, cx);
-    h_flex()
+    let bar = annotation_bar(file, side, ix, add_left, &code);
+    let add_button = add_annotation_button(file, side, ix, add_left, &code);
+    row_flex()
         .id("line-row")
         .group("diff-line")
         .relative()
@@ -1831,15 +1822,15 @@ fn code_line(
                 this.h(code.row_height).whitespace_nowrap()
             }
         })
-        .font_family(cx.theme().mono_font_family.clone())
+        .font_family(mono_font_family(cx))
         .text_size(code.font_size)
         .line_height(code.row_height)
         .when(changed && code.change_background, |this| {
             this.bg(line_background)
         })
-        .when(selected, |this| this.bg(cx.theme().selection))
+        .when(selected, |this| this.bg(selection_color()))
         .when(hover_line && !selected, |this| {
-            this.hover(|this| this.bg(cx.theme().list_hover))
+            this.hover(|this| this.bg(color(HOVER)))
         })
         .when_some(code.on_line_hover.clone(), |this, handler| {
             let position = position.clone();
@@ -1852,7 +1843,7 @@ fn code_line(
                 gutters
                     .into_iter()
                     .flatten()
-                    .map(|(side, ix)| render_gutter(file, side, ix, &code, cx)),
+                    .map(|(side, ix)| render_gutter(file, side, ix, &code)),
             )
         })
         .child(indicator)
@@ -1932,7 +1923,7 @@ fn line_extras(
                 .h_6()
                 .px_3()
                 .text_xs()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(color(MUTED))
                 .child(label)
                 .into_any_element(),
         );
@@ -1978,8 +1969,8 @@ fn annotation_elements(
                 .py_3()
                 .border_t_1()
                 .border_b_1()
-                .border_color(cx.theme().border)
-                .bg(cx.theme().muted.opacity(0.18))
+                .border_color(color(BORDER))
+                .bg(color(HOVER).opacity(0.18))
                 .child(render(annotation, window, cx))
                 .into_any_element()
         })
@@ -2023,4 +2014,25 @@ mod tests;
 fn test_init(cx: &mut gpui::App) {
     gpui_kit::init(cx);
     init(cx);
+}
+
+fn row_flex() -> gpui::Div {
+    div().flex().flex_row().items_center()
+}
+
+fn column_flex() -> gpui::Div {
+    div().flex().flex_col()
+}
+
+/// A borderless compact button: the fold and conflict commands.
+fn ghost_button(id: impl Into<ElementId>) -> BaseButton {
+    BaseButton::new(id)
+        .h(px(20.))
+        .px(px(4.))
+        .gap(px(4.))
+        .rounded(px(CONTROL_RADIUS))
+        .text_xs()
+        .text_color(color(TEXT))
+        .hover(|this| this.bg(color(HOVER)))
+        .focus_visible(|this| this.bg(color(HOVER)))
 }

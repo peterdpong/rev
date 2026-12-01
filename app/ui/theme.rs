@@ -38,12 +38,38 @@ pub const DIFF_DELETED_BG: u32 = 0x3a141a;
 pub const DIFF_ADDED_EMPHASIS: u32 = 0x185c35;
 pub const DIFF_DELETED_EMPHASIS: u32 = 0x752734;
 
-/// The monospace font family of the active theme: the platform default, or the
-/// first installed alternative.
+/// An opaque palette colour as `Hsla`, for APIs that take a colour value
+/// rather than a fill.
+pub fn color(hex: u32) -> gpui::Hsla {
+    rgb(hex).into()
+}
+
+/// [`SELECTION`] as `Hsla`.
+pub fn selection_color() -> gpui::Hsla {
+    rgba(SELECTION).into()
+}
+
+/// The monospace font family: the platform's usual one, or the first installed
+/// alternative. GPUI panics laying out text in a family that isn't installed, so
+/// this checks once per process (listing fonts takes ~100 ms on macOS).
 pub fn mono_font_family(cx: &App) -> SharedString {
-    cx.try_global::<gpui_kit::base::Theme>()
-        .map(|theme| theme.tokens.typography.mono.clone())
-        .unwrap_or_else(|| gpui_kit::base::TypographyTokens::default().mono)
+    const CANDIDATES: &[&str] = if cfg!(target_os = "macos") {
+        &["Menlo", "Monaco", "Courier New"]
+    } else if cfg!(target_os = "windows") {
+        &["Consolas", "Cascadia Mono", "Courier New"]
+    } else {
+        &["DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono", "Ubuntu Mono"]
+    };
+    static FAMILY: std::sync::OnceLock<SharedString> = std::sync::OnceLock::new();
+    FAMILY
+        .get_or_init(|| {
+            let installed = cx.text_system().all_font_names();
+            CANDIDATES
+                .iter()
+                .find(|candidate| installed.iter().any(|name| name == *candidate))
+                .map_or(".SystemUIFont".into(), |family| SharedString::from(*family))
+        })
+        .clone()
 }
 
 pub fn init(cx: &mut App) {

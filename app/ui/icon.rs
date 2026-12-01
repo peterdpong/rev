@@ -35,10 +35,14 @@ macro_rules! icons {
 }
 
 icons! {
+    ArrowDown => "arrow-down.svg",
     ArrowLeft => "arrow-left.svg",
+    ArrowUp => "arrow-up.svg",
     Check => "check.svg",
     ChevronDown => "chevron-down.svg",
     ChevronRight => "chevron-right.svg",
+    ChevronUp => "chevron-up.svg",
+    ChevronsUpDown => "chevrons-up-down.svg",
     Close => "close.svg",
     CloudDownload => "cloud-download.svg",
     Columns2 => "columns-2.svg",
