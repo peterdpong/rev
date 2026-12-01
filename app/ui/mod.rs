@@ -5,10 +5,12 @@
 //! use plain GPUI through the crate's `gpui` alias, and reach the kit's components
 //! through the modules below. To replace a kit component, change its module here.
 
+pub mod button;
 pub mod controls;
 pub mod icon;
 pub mod input;
 pub mod markdown;
+pub mod motion;
 pub mod popover;
 pub mod selection;
 pub mod shell;
@@ -18,8 +20,11 @@ pub mod tooltip;
 #[cfg(test)]
 pub mod test;
 
-/// Registers the kit's global state (its theme, input key bindings and overlay roots).
-/// Call before `theme::init`, which overrides the kit theme's mode.
+/// Registers the kit's global state (its theme, input key bindings and overlay roots)
+/// and the app's own overlay bindings. Call before `theme::init`, which overrides the
+/// kit theme's mode.
 pub fn init(cx: &mut gpui::App) {
     gpui_kit::init(cx);
+    popover::init(cx);
+    tooltip::init(cx);
 }

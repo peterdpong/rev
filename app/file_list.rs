@@ -476,7 +476,6 @@ mod tests {
 
     #[gpui::test]
     fn file_clicks_emit_selection_and_are_ignored_while_loading(cx: &mut TestAppContext) {
-        use crate::ui::test::TestQueryExt;
 
         cx.update(|cx| {
             crate::ui::init(cx);
@@ -498,7 +497,7 @@ mod tests {
         });
 
         draw(cx);
-        let bounds = cx.update(|window, _| window.find_by_label("file00000.rs").bounds());
+        let bounds = crate::ui::test::label_bounds(cx, "file00000.rs");
         cx.simulate_click(bounds.center(), Default::default());
         draw(cx);
         assert_eq!(*selected.borrow(), vec!["file00000.rs"]);

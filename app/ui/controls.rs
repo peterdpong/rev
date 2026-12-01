@@ -4,8 +4,8 @@ use crate::ui::tooltip::TooltipExt as _;
 use gpui::prelude::*;
 use gpui::*;
 
-/// gpui_kit's unstyled, accessible button and its value transitions.
-pub(crate) use gpui_kit::base::{Button as BaseButton, motion};
+pub(crate) use crate::ui::button::Button as BaseButton;
+pub(crate) use crate::ui::motion;
 
 pub(crate) const LIST_ROW_HEIGHT: f32 = 26.;
 pub(crate) const HEADER_PILL_LINE_HEIGHT: f32 = 16.;
@@ -177,7 +177,10 @@ fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Base
         .child(label)
 }
 
-pub(crate) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> BaseButton {
+pub(crate) fn primary_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+) -> BaseButton {
     button_base(id, label)
         .bg(rgb(TEXT))
         .text_color(rgb(BG))
@@ -273,11 +276,7 @@ pub(crate) fn sliding_pill_width(
         window,
         cx,
     );
-    matches!(
-        transition.status,
-        motion::MotionStatus::Running | motion::MotionStatus::Delayed
-    )
-    .then(|| px(transition.value))
+    matches!(transition.status, motion::MotionStatus::Running).then(|| px(transition.value))
 }
 
 const COPIED_DURATION: std::time::Duration = std::time::Duration::from_millis(1500);
@@ -319,11 +318,10 @@ struct CopyButtonState {
 
 impl RenderOnce for CopyButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let state = window.use_keyed_state(
-            (ElementId::from(self.id.clone()), "copied"),
-            cx,
-            |_, _| CopyButtonState::default(),
-        );
+        let state =
+            window.use_keyed_state((ElementId::from(self.id.clone()), "copied"), cx, |_, _| {
+                CopyButtonState::default()
+            });
         let copied = state.read(cx).copied;
         let label = if copied { "Copied".into() } else { self.label };
         let selector = self.id.clone();

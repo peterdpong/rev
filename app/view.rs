@@ -380,6 +380,7 @@ impl Render for Rev {
                     this.mark_viewed(window, cx);
                 }
             }))
+            .child(crate::ui::tooltip::TooltipLayer)
             .child(self.review_header(sidebar_openness, window, cx))
             .child(
                 row()
@@ -530,7 +531,6 @@ mod tests {
 
     #[gpui::test]
     fn welcome_screen_opens_and_can_choose_a_repository(cx: &mut TestAppContext) {
-        use crate::ui::test::TestQueryExt;
 
         cx.update(|cx| {
             crate::ui::init(cx);
@@ -543,7 +543,7 @@ mod tests {
             app
         });
         draw(cx);
-        let open_folder = cx.update(|window, _| window.find_by_label("Open folder").bounds());
+        let open_folder = crate::ui::test::label_bounds(cx, "Open folder");
         cx.simulate_mouse_move(open_folder.center(), None, Default::default());
         draw(cx);
         cx.simulate_click(open_folder.center(), Default::default());

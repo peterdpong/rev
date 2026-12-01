@@ -377,7 +377,6 @@ mod tests {
 
     #[gpui::test]
     fn file_header_copies_its_path(cx: &mut TestAppContext) {
-        use crate::ui::test::TestQueryExt;
 
         cx.update(|cx| {
             crate::ui::init(cx);
@@ -408,7 +407,7 @@ mod tests {
             "sit inside the file header: {heading:?}, {copy:?}"
         );
         assert_eq!(copy.size.height, px(super::COPY_PATH_BUTTON_SIZE));
-        let labelled = cx.update(|window, _| window.find_by_label("Copy file path").bounds());
+        let labelled = crate::ui::test::label_bounds(cx, "Copy file path");
         assert_eq!(labelled, copy);
 
         cx.simulate_click(copy.center(), Default::default());
@@ -421,13 +420,12 @@ mod tests {
             state.read(cx).is_file_collapsed("src/app/view.rs")
         });
         assert!(!collapsed, "copying leaves the file expanded");
-        let copied_label = cx.update(|window, _| window.find_by_label("Copied").bounds());
+        let copied_label = crate::ui::test::label_bounds(cx, "Copied");
         assert_eq!(copied_label, copy, "relabel the button after copying");
     }
 
     #[gpui::test]
     fn selections_redraw_the_diff_and_viewed_clicks_emit_an_action(cx: &mut TestAppContext) {
-        use crate::ui::test::TestQueryExt;
 
         cx.update(|cx| {
             crate::ui::init(cx);
@@ -480,7 +478,7 @@ mod tests {
             assert_eq!(view.read(cx).state.read(cx).selected_lines(), Some(range));
         });
 
-        let button = cx.update(|window, _| window.find_by_label("Viewed").bounds());
+        let button = crate::ui::test::label_bounds(cx, "Viewed");
         cx.simulate_click(button.center(), Default::default());
         cx.run_until_parked();
         assert_eq!(actions.get(), 1);

@@ -430,7 +430,7 @@ impl Rev {
             .debug_selector(|| "review-popover".into())
             .when(interactive, |d| {
                 d.track_focus(&self.branch_popover.focus)
-                    .key_context("RevPopover")
+                    .key_context("RevPopover FocusTrap")
                     .on_action(cx.listener(|this, _: &ClosePopover, window, cx| {
                         this.close_branch_popover(window, cx)
                     }))
@@ -500,7 +500,7 @@ impl Rev {
             )
             .map(|d| {
                 if interactive {
-                    d.focus_trap("popover-trap", &self.branch_popover.focus)
+                    d.focus_trap(&self.branch_popover.focus)
                         .into_any_element()
                 } else {
                     d.into_any_element()

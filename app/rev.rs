@@ -35,7 +35,6 @@ gpui::actions!(
 
 pub fn init(cx: &mut App) {
     bind_shortcuts(cx);
-    crate::ui::tooltip::init(cx);
 }
 
 fn bind_shortcuts(cx: &mut App) {

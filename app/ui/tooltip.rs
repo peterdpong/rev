@@ -1,120 +1,186 @@
+//! Hover tooltips, drawn centred under their trigger after a short delay. One
+//! tooltip shows at a time; moving straight to another trigger shows its
+//! tooltip at once.
 use crate::ui::controls::{HEADER_PILL_HEIGHT, HEADER_PILL_LINE_HEIGHT, HEADER_PILL_PADDING};
 use crate::ui::popover::POPOVER_RADIUS;
 use crate::ui::theme::*;
-use gpui_kit::base::{
-    ElementExt as _, Placement, Root, RootPlugin, TooltipOverlay, TooltipRequest,
-};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui::prelude::*;
 use gpui::*;
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::Cell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
+
+/// How long the pointer rests on a trigger before its tooltip shows.
+const SHOW_DELAY: Duration = Duration::from_millis(500);
+/// After a tooltip hides, another shows without delay for this long.
+const GRACE_PERIOD: Duration = Duration::from_millis(300);
+/// Tooltips paint above popovers.
+const TOOLTIP_PRIORITY: usize = 200;
+
+#[derive(Clone)]
+struct Shown {
+    window: AnyWindowHandle,
+    label: SharedString,
+    trigger: Bounds<Pixels>,
+}
+
+#[derive(Default)]
+struct Tooltips {
+    shown: Option<Shown>,
+    hidden_at: Option<Instant>,
+    pending: Option<Task<()>>,
+}
+
+impl Global for Tooltips {}
 
 pub(crate) fn init(cx: &mut App) {
-    Root::register_plugin::<TooltipLayer>(cx, TooltipLayer::new);
+    cx.set_global(Tooltips::default());
 }
 
-struct TooltipLayer(Entity<TooltipOverlay>);
+fn show(shown: Shown, window: &mut Window, cx: &mut App) {
+    let Some(tooltips) = cx.try_global::<Tooltips>() else {
+        return;
+    };
+    let now = cx.background_executor().now();
+    let immediate = tooltips.shown.is_some()
+        || tooltips
+            .hidden_at
+            .is_some_and(|hidden| now.saturating_duration_since(hidden) < GRACE_PERIOD);
+    if immediate {
+        let tooltips = cx.global_mut::<Tooltips>();
+        tooltips.pending = None;
+        tooltips.shown = Some(shown);
+        window.refresh();
+        return;
+    }
+    let handle = window.window_handle();
+    let task = cx.spawn(async move |cx| {
+        cx.background_executor().timer(SHOW_DELAY).await;
+        _ = cx.update(|cx| {
+            let tooltips = cx.global_mut::<Tooltips>();
+            tooltips.pending = None;
+            tooltips.shown = Some(shown);
+            _ = handle.update(cx, |_, window, _| window.refresh());
+        });
+    });
+    cx.global_mut::<Tooltips>().pending = Some(task);
+}
 
-impl TooltipLayer {
-    fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self(cx.new(|_| {
-            TooltipOverlay::new().render_with(|view, _, _, _| {
-                div()
-                    .debug_selector(|| "tooltip".into())
-                    .child(view)
-                    .into_any_element()
-            })
-        }))
+fn hide(window: &mut Window, cx: &mut App) {
+    let now = cx.background_executor().now();
+    if !cx.has_global::<Tooltips>() {
+        return;
+    }
+    let tooltips = cx.global_mut::<Tooltips>();
+    tooltips.pending = None;
+    if tooltips.shown.take().is_some() {
+        tooltips.hidden_at = Some(now);
+        window.refresh();
     }
 }
 
-impl Render for TooltipLayer {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        self.0.clone()
+/// Draws the window's tooltip, if one is showing. Put one in the window's root
+/// view; where doesn't matter.
+#[derive(IntoElement)]
+pub(crate) struct TooltipLayer;
+
+impl RenderOnce for TooltipLayer {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let shown = cx
+            .try_global::<Tooltips>()
+            .and_then(|tooltips| tooltips.shown.clone())
+            .filter(|shown| shown.window == window.window_handle());
+        div().when_some(shown, |d, shown| {
+            d.child(
+                deferred(
+                    anchored()
+                        .anchor(Anchor::TopCenter)
+                        .position(shown.trigger.bottom_center())
+                        .snap_to_window()
+                        .child(
+                            div()
+                                .debug_selector(|| "tooltip".into())
+                                .child(tooltip(shown.label)),
+                        ),
+                )
+                .with_priority(TOOLTIP_PRIORITY),
+            )
+        })
     }
 }
 
-impl RootPlugin for TooltipLayer {}
-
-fn overlay(window: &Window, cx: &App) -> Option<Entity<TooltipOverlay>> {
-    let root = window.root::<Root>().flatten()?;
-    let layer = root.read(cx).plugin::<TooltipLayer>()?;
-    Some(layer.read(cx).0.clone())
-}
-
-fn tooltip(label: SharedString, window: &mut Window, cx: &mut App) -> AnyView {
-    Tooltip::new(label)
+fn tooltip(label: SharedString) -> Stateful<Div> {
+    div()
+        .id("tooltip-label")
+        .role(Role::Tooltip)
         .font_family(".AppleSystemUIFont")
         .text_size(px(12.))
         .line_height(px(HEADER_PILL_LINE_HEIGHT))
         .text_color(rgb(TEXT))
         .bg(rgb(SURFACE))
+        .border_1()
         .border_color(rgb(CONTROL_BORDER))
         .rounded(px(POPOVER_RADIUS))
+        .shadow_md()
         .m(px(UI_SPACING))
         .px(px(HEADER_PILL_PADDING))
         .py(px((HEADER_PILL_HEIGHT - HEADER_PILL_LINE_HEIGHT) / 2. - 1.))
-        .build(window, cx)
+        .child(label)
 }
 
 pub(crate) trait TooltipExt: StatefulInteractiveElement + ParentElement + Sized {
     fn with_tooltip(self, label: impl Into<SharedString>) -> Self {
         let label = label.into();
         let bounds = Rc::new(Cell::new(Bounds::default()));
-        let trigger = bounds.clone();
-        self.on_prepaint(move |bounds, _, _| trigger.set(bounds))
-            .on_hover(move |hovered, window, cx| {
-                let Some(overlay) = overlay(window, cx) else {
-                    return;
+        let measure = bounds.clone();
+        self.child(
+            canvas(move |bounds, _, _| measure.set(bounds), |_, _, _, _| {})
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+        )
+        .on_hover(move |hovered, window, cx| {
+            if *hovered {
+                let shown = Shown {
+                    window: window.window_handle(),
+                    label: label.clone(),
+                    trigger: bounds.get(),
                 };
-                overlay.update(cx, |overlay, cx| {
-                    if *hovered {
-                        let label = label.clone();
-                        let request = TooltipRequest::new(bounds.get(), move |window, cx| {
-                            tooltip(label.clone(), window, cx)
-                        })
-                        .with_placement(Placement::Bottom);
-                        overlay.request_show(request, window, cx);
-                    } else {
-                        overlay.request_hide(window, cx);
-                    }
-                });
-            })
-            .on_mouse_down(MouseButton::Left, hide)
-            .on_scroll(hide)
+                show(shown, window, cx);
+            } else {
+                hide(window, cx);
+            }
+        })
+        .on_mouse_down(MouseButton::Left, |_, window, cx| hide(window, cx))
+        .on_scroll(|_, window, cx| hide(window, cx))
     }
 }
 
 impl<E: StatefulInteractiveElement + ParentElement> TooltipExt for E {}
 
-fn hide<E>(_: &E, window: &mut Window, cx: &mut App) {
-    if let Some(overlay) = overlay(window, cx) {
-        overlay.update(cx, |overlay, cx| overlay.hide(cx));
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{HEADER_PILL_HEIGHT, Root, init, tooltip};
+    use super::{HEADER_PILL_HEIGHT, TooltipLayer, init, tooltip};
     use crate::ui::controls::icon_button;
-    use crate::ui::theme::UI_SPACING;
     use crate::ui::icon::IconName;
+    use crate::ui::theme::UI_SPACING;
     use gpui::{
-        AnyView, AppContext as _, Context, IntoElement, Modifiers, ParentElement as _, Render,
-        TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
+        Context, IntoElement, Modifiers, ParentElement as _, Render, TestAppContext, Window, div,
+        point, prelude::*, px,
     };
     use std::time::Duration;
 
-    struct TooltipHost {
-        tooltip: AnyView,
-    }
+    struct TooltipHost;
 
     impl Render for TooltipHost {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div().flex().items_start().child(
                 div()
                     .debug_selector(|| "tooltip-host".into())
-                    .child(self.tooltip.clone()),
+                    .child(tooltip("Open repository".into())),
             )
         }
     }
@@ -125,9 +191,7 @@ mod tests {
             crate::ui::init(cx);
             crate::ui::theme::init(cx);
         });
-        let (_, cx) = cx.add_window_view(|window, cx| TooltipHost {
-            tooltip: tooltip("Open repository".into(), window, cx),
-        });
+        let (_, cx) = cx.add_window_view(|_, _| TooltipHost);
         cx.update(|window, cx| {
             window.refresh();
             _ = window.draw(cx);
@@ -140,10 +204,15 @@ mod tests {
 
     impl Render for TriggerHost {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full().pl(px(200.)).pt(px(40.)).child(
-                icon_button("trigger", "Open repository", IconName::Copy)
-                    .debug_selector(|| "trigger".into()),
-            )
+            div()
+                .size_full()
+                .pl(px(200.))
+                .pt(px(40.))
+                .child(
+                    icon_button("trigger", "Open repository", IconName::Copy)
+                        .debug_selector(|| "trigger".into()),
+                )
+                .child(TooltipLayer)
         }
     }
 
@@ -154,11 +223,7 @@ mod tests {
             crate::ui::theme::init(cx);
             init(cx);
         });
-        let window = cx.add_window(|window, cx| {
-            let view = cx.new(|_| TriggerHost);
-            Root::new(view, window, cx)
-        });
-        let cx = &mut VisualTestContext::from_window(*window, cx);
+        let (_, cx) = cx.add_window_view(|_, _| TriggerHost);
         cx.run_until_parked();
         let trigger = cx.debug_bounds("trigger").unwrap();
         cx.simulate_mouse_move(
