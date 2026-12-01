@@ -360,6 +360,7 @@ impl Render for Rev {
             .font_family(".AppleSystemUIFont")
             .track_focus(&self.focus)
             .key_context("Rev")
+            .map(crate::ui::popover::TabNavigation::tab_navigation)
             .on_action(
                 cx.listener(|this, _: &ToggleSidebar, window, cx| this.toggle_sidebar(window, cx)),
             )
@@ -535,7 +536,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (view, cx) = cx.add_window_view(|window, cx| {
             let mut app = fixture(window, cx);
@@ -567,7 +567,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (view, cx) = cx.add_window_view(|window, cx| {
             let mut app = fixture(window, cx);
@@ -620,7 +619,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (view, cx) = cx.add_window_view(fixture);
         cx.update(|window, cx| {
@@ -645,7 +643,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (view, cx) = cx.add_window_view(fixture);
         cx.update(|window, cx| {
@@ -686,7 +683,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let data_dir =
             std::env::temp_dir().join(format!("rev-pending-patch-{}", std::process::id()));
@@ -827,7 +823,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (_, cx) = cx.add_window_view(|window, cx| {
             let mut app = fixture(window, cx);
@@ -877,7 +872,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
             // Check final geometry without depending on animation wall time.
             cx.set_reduce_motion(true);
         });
@@ -996,7 +990,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|window, cx| HeaderHost {
             view: cx.new(|cx| {
@@ -1070,7 +1063,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|window, cx| HeaderHost {
             view: cx.new(|cx| {
@@ -1111,7 +1103,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|window, cx| HeaderHost {
             view: cx.new(|cx| {
@@ -1213,7 +1204,6 @@ mod tests {
         }
         cx.update(|cx| {
             crate::ui::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (_, cx) = cx.add_window_view(|_, _| Host);
         draw(cx);

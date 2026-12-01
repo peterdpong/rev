@@ -1,5 +1,4 @@
 use gpui::{App, SharedString, rgb, rgba};
-use gpui_kit::component::{Theme, ThemeMode};
 
 /// Shared outer inset and gap for app controls.
 pub const UI_SPACING: f32 = 5.5;
@@ -70,71 +69,4 @@ pub fn mono_font_family(cx: &App) -> SharedString {
                 .map_or(".SystemUIFont".into(), |family| SharedString::from(*family))
         })
         .clone()
-}
-
-pub fn init(cx: &mut App) {
-    Theme::change(ThemeMode::Dark, None, cx);
-    // Update the shared component and Base tokens together with the app palette.
-    Theme::update(cx, |theme| {
-        theme.background = rgb(BG).into();
-        theme.foreground = rgb(TEXT).into();
-        theme.border = rgb(BORDER).into();
-        theme.muted = rgb(HOVER).into();
-        theme.muted_foreground = rgb(MUTED).into();
-        theme.accent = rgb(HOVER).into();
-        theme.accent_foreground = rgb(TEXT).into();
-        theme.popover = rgb(SURFACE).into();
-        theme.popover_foreground = rgb(TEXT).into();
-        theme.input = rgb(CONTROL_BORDER).into();
-        theme.ring = rgb(FOCUS).into();
-        theme.caret = rgb(TEXT).into();
-        theme.selection = rgba(SELECTION).into();
-
-        theme.primary = rgb(TEXT).into();
-        theme.primary_foreground = rgb(BG).into();
-        theme.primary_hover = rgb(0xffffff).into();
-        theme.primary_active = rgb(0xd0d0d0).into();
-        theme.button_primary = theme.primary;
-        theme.button_primary_foreground = theme.primary_foreground;
-        theme.button_primary_hover = theme.primary_hover;
-        theme.button_primary_active = theme.primary_active;
-
-        theme.button = rgb(SURFACE).into();
-        theme.button_foreground = rgb(TEXT).into();
-        theme.button_hover = rgb(HOVER).into();
-        theme.button_active = rgb(SELECTED).into();
-        theme.secondary = theme.button;
-        theme.secondary_foreground = theme.button_foreground;
-        theme.secondary_hover = theme.button_hover;
-        theme.secondary_active = theme.button_active;
-        theme.button_secondary = theme.secondary;
-        theme.button_secondary_foreground = theme.secondary_foreground;
-        theme.button_secondary_hover = theme.secondary_hover;
-        theme.button_secondary_active = theme.secondary_active;
-
-        theme.colors.list = rgb(BG).into();
-        theme.list_head = rgb(SUBPANEL).into();
-        theme.list_even = rgb(SUBPANEL).into();
-        theme.list_hover = rgb(HOVER).into();
-        theme.list_active = rgb(SELECTED).into();
-        theme.list_active_border = rgb(SELECTED_BORDER).into();
-        theme.sidebar = rgb(PANEL).into();
-        theme.sidebar_foreground = rgb(TEXT).into();
-        theme.sidebar_border = rgb(BORDER).into();
-        theme.sidebar_accent = rgb(SELECTED).into();
-        theme.sidebar_accent_foreground = rgb(TEXT).into();
-        theme.sidebar_primary = theme.primary;
-        theme.sidebar_primary_foreground = theme.primary_foreground;
-        theme.scrollbar = rgba(0x00000000).into();
-        theme.scrollbar_thumb = rgba(0x77777788).into();
-        theme.scrollbar_thumb_hover = rgb(0x777777).into();
-
-        theme.success = rgb(SUCCESS).into();
-        theme.danger = rgb(DANGER).into();
-        theme.warning = rgb(WARNING).into();
-        theme.info = rgb(BLUE).into();
-        theme.link = rgb(TEXT).into();
-        theme.link_hover = rgb(0xffffff).into();
-        theme.link_active = rgb(MUTED).into();
-    });
 }

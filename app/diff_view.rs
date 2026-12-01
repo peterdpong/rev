@@ -302,7 +302,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|_, cx| ResizableHost {
             width: 700.,
@@ -381,7 +380,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|_, cx| Host {
             view: cx.new(|cx| {
@@ -430,7 +428,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
 
         let (host, cx) = cx.add_window_view(|_, cx| Host {

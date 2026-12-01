@@ -20,11 +20,25 @@ const POPUP_PRIORITY: usize = 100;
 
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([
+        // Anywhere: the root view moves focus along the window's tab order.
+        KeyBinding::new("tab", FocusNext, None),
+        KeyBinding::new("shift-tab", FocusPrev, None),
         KeyBinding::new("tab", FocusNext, Some(FOCUS_TRAP)),
         KeyBinding::new("shift-tab", FocusPrev, Some(FOCUS_TRAP)),
         KeyBinding::new("escape", Dismiss, Some(POPOVER_CONTENT)),
     ]);
 }
+
+/// Moves focus with Tab and Shift-Tab. Put it on the window's root view; focus
+/// traps inside it take precedence.
+pub(crate) trait TabNavigation: InteractiveElement + Sized {
+    fn tab_navigation(self) -> Self {
+        self.on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
+            .on_action(|_: &FocusPrev, window, cx| window.focus_prev(cx))
+    }
+}
+
+impl<E: InteractiveElement> TabNavigation for E {}
 
 /// Keeps Tab and Shift-Tab focus inside an element while it holds focus.
 pub(crate) trait FocusTrapElement: InteractiveElement + Sized {
@@ -523,7 +537,7 @@ impl AnimatedPopover {
 
 #[cfg(test)]
 mod tests {
-    use super::{FOCUS_TRAP, FocusTrapElement as _, Popover, init};
+    use super::{FOCUS_TRAP, FocusTrapElement as _, Popover, TabNavigation as _, init};
     use gpui::{
         Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, Modifiers,
         ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div,
@@ -634,5 +648,37 @@ mod tests {
             cx.update(|window, _| b.is_focused(window)),
             "and back to the last"
         );
+    }
+
+    struct TabHost {
+        stops: [FocusHandle; 2],
+    }
+
+    impl Render for TabHost {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .id("root")
+                .tab_navigation()
+                .child(div().id("a").size(px(10.)).track_focus(&self.stops[0]))
+                .child(div().id("b").size(px(10.)).track_focus(&self.stops[1]))
+        }
+    }
+
+    #[gpui::test]
+    fn tab_moves_focus_from_the_root(cx: &mut TestAppContext) {
+        cx.update(init);
+        let (view, cx) = cx.add_window_view(|_, cx| TabHost {
+            stops: [
+                cx.focus_handle().tab_stop(true),
+                cx.focus_handle().tab_stop(true),
+            ],
+        });
+        cx.run_until_parked();
+        let [a, b] = view.read_with(cx, |host, _| host.stops.clone());
+        cx.update(|window, cx| a.focus(window, cx));
+        cx.simulate_keystrokes("tab");
+        assert!(cx.update(|window, _| b.is_focused(window)));
+        cx.simulate_keystrokes("shift-tab");
+        assert!(cx.update(|window, _| a.is_focused(window)));
     }
 }

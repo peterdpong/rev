@@ -6,7 +6,7 @@ use smallvec::SmallVec;
 
 /// The platform application, with the app's assets (icons) registered.
 pub(crate) fn application() -> Application {
-    gpui_kit::application().with_assets(crate::ui::icon::Assets)
+    gpui_platform::application().with_assets(crate::ui::icon::Assets)
 }
 
 /// Window defaults for a transparent title bar that `TitleBar` draws and drags.
@@ -29,14 +29,15 @@ pub(crate) fn window_options() -> WindowOptions {
     }
 }
 
-/// Opens a window whose content is wrapped in the kit's root, which hosts overlays
-/// such as tooltips.
+/// Opens a window whose root view is the one `build` returns.
 pub(crate) fn open_window<V: Render>(
     options: WindowOptions,
     cx: &mut App,
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> anyhow::Result<(AnyWindowHandle, Entity<V>)> {
-    gpui_kit::open_window(options, cx, build)
+    let window = cx.open_window(options, build)?;
+    let view = window.entity(cx)?;
+    Ok((window.into(), view))
 }
 
 /// The top bar of a window opened with `window_options`. Dragging it moves the window,

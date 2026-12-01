@@ -1154,7 +1154,6 @@ mod tests {
     fn host(cx: &mut TestAppContext) -> (Entity<TextFieldState>, &mut gpui::VisualTestContext) {
         cx.update(|cx| {
             crate::ui::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|window, cx| Host {
             field: text_field_state("Type here", window, cx),

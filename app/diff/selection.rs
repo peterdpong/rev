@@ -230,8 +230,9 @@ pub(super) fn clip_highlight(range: Range<usize>, chunk: &Range<usize>) -> Optio
     (start < end).then(|| start - chunk.start..end - chunk.start)
 }
 
-/// Match Base's bounded native word selection across rendering chunks.
-/// Classification and the 128-character flank bound follow text_boundary.rs.
+/// The word around `offset`, consistent across rendering chunks. Classification
+/// and the 128-character bound on each side follow gpui-base's text_boundary.rs,
+/// which the diff used before it owned its selection.
 pub(super) fn word_range(text: &str, mut offset: usize) -> Option<Range<usize>> {
     offset = offset.min(text.len());
     while !text.is_char_boundary(offset) {

@@ -412,7 +412,6 @@ mod tests {
         cx.update(|cx| {
             crate::ui::init(cx);
             crate::diff::init(cx);
-            crate::ui::theme::init(cx);
         });
 
         let (host, cx) = cx.add_window_view(|window, cx| Host {
@@ -479,7 +478,6 @@ mod tests {
 
         cx.update(|cx| {
             crate::ui::init(cx);
-            crate::ui::theme::init(cx);
         });
 
         let (host, cx) = cx.add_window_view(|window, cx| Host {

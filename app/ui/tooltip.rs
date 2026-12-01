@@ -189,7 +189,6 @@ mod tests {
     fn tooltips_are_as_tall_as_a_header_pill(cx: &mut TestAppContext) {
         cx.update(|cx| {
             crate::ui::init(cx);
-            crate::ui::theme::init(cx);
         });
         let (_, cx) = cx.add_window_view(|_, _| TooltipHost);
         cx.update(|window, cx| {
@@ -220,7 +219,6 @@ mod tests {
     fn tooltips_sit_under_their_trigger(cx: &mut TestAppContext) {
         cx.update(|cx| {
             crate::ui::init(cx);
-            crate::ui::theme::init(cx);
             init(cx);
         });
         let (_, cx) = cx.add_window_view(|_, _| TriggerHost);

@@ -106,27 +106,24 @@ impl RenderOnce for Icon {
     }
 }
 
-/// The app's asset source: its own icons, then gpui_kit's bundled icons, which kit
-/// components (and the diff) still draw.
+/// The app's asset source: its icons.
 pub(crate) struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        if let Some(icon) = IconName::ALL.iter().find(|icon| icon.path() == path) {
-            return Ok(Some(Cow::Borrowed(icon.svg())));
-        }
-        gpui_kit::assets::AllAssets.load(path)
+        Ok(IconName::ALL
+            .iter()
+            .find(|icon| icon.path() == path)
+            .map(|icon| Cow::Borrowed(icon.svg())))
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        let mut paths: Vec<SharedString> = IconName::ALL
+        Ok(IconName::ALL
             .iter()
             .map(|icon| icon.path())
             .filter(|icon| icon.starts_with(path))
             .map(SharedString::from)
-            .collect();
-        paths.extend(gpui_kit::assets::AllAssets.list(path)?);
-        Ok(paths)
+            .collect())
     }
 }
 

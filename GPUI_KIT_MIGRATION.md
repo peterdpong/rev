@@ -5,6 +5,13 @@ Goal: the app depends on Zed's `gpui` directly and on nothing from gpui_kit (`gp
 made along the way and what's left. Each branch builds on the previous one and passes
 `cargo test --bin rev`.
 
+## Status
+
+Done on `gpui-direct-switch`: the app depends on `gpui` and `gpui_platform` from Zed at
+`a36d4850f3c0` (2026-11-29) and on nothing from gpui_kit. 125 tests pass, and the binary
+launches and runs without panicking. Normal dependencies went from **401 to 326 packages
+(−75, −19%)**. Nothing has been checked by eye yet: see "Manual checks" at the end.
+
 ## Why
 
 gpui_kit is pre-1.0 (0.8 → 0.12 broke things) and pins its own snapshot of gpui
@@ -31,13 +38,17 @@ direct removes one of the two moving layers and lets us choose when to update gp
 | 7 | `gpui-direct-markdown` | PR description markdown on `pulldown-cmark` and gpui text | 118 |
 | 8 | `gpui-direct-text-field` | App-owned single-line text field from gpui's input example | 121 |
 | 9 | `gpui-direct-diff` | The diff off the kit: test queries, palette, scrollbars, text selection | 124 |
+| 10 | `gpui-direct-switch` | Depend on Zed's gpui; drop gpui-kit | 125 |
 
 ## Decisions
 
 ### D1. Depend on Zed's gpui, pinned by git to `a36d485`.
 
-`gpui-pre` 0.3.15 is a snapshot of exactly that commit, so the final switch should change no
-gpui APIs; later updates are deliberate pin bumps. crates.io `gpui` 0.2.2 is too old: it lacks
+`gpui-pre` 0.3.15 is a snapshot of exactly that commit (`a36d4850f3c087bfef8a3552e2e15d72d97efdf4`
+on Zed main; GitHub's API doesn't resolve the 7-character form, which made it look missing), so
+the switch changed no gpui APIs: it compiled first time. Later updates are deliberate pin bumps.
+`gpui_platform` gets the features the kit enabled (`font-kit`, `wayland`, `x11`,
+`runtime_shaders`). The first fetch of Zed's repository took about 100 s. crates.io `gpui` 0.2.2 is too old: it lacks
 `app_owns_titlebar_drag` and `aria_label`, which the app uses.
 
 *Ruled out:* keeping `gpui-base` (pinned to `gpui-pre`, see "Why") and staying on gpui_kit with
@@ -177,12 +188,34 @@ constant.
 (Nov 11). These commits touch `app/diff/{mod,state,selection}.rs`, so merging the prototype
 later will conflict; the conflicts are mechanical (kit types swapped for app ones).
 
-## What's left, in order
+### D10. The switch (`gpui-direct-switch`).
 
-1. **Switch:** `gpui = { git = "https://github.com/zed-industries/zed", rev = "a36d485…" }`, remove
-   `extern crate gpui_kit as gpui`, drop gpui-kit. Then measure packages and build time.
+`Cargo.toml` depends on Zed's `gpui`/`gpui_platform` (and `gpui` with `test-support` for
+tests); the `extern crate gpui_kit as gpui` alias is gone. What the kit did at startup and how
+it's replaced:
+
+- `gpui_kit::application()` → `gpui_platform::application()` with the app's icon assets.
+- `gpui_kit::open_window` wrapped the view in the kit's `Root` → windows open the view directly.
+  `Root` moved focus on Tab/Shift-Tab; the app's root view now does
+  (`ui::popover::TabNavigation`), with focus traps still taking precedence.
+- `gpui_kit::init` and `theme::init` set up the kit's theme, inputs and overlays, which nothing
+  uses now, so both are gone. The kit's icon bundle fallback is gone too.
+
+*Not measured:* clean build time before and after.
+
+## What's left
+
+Nothing in the migration. Follow-ups worth considering:
+
+- The manual checks below, especially IME and the diff's selection and scrollbars.
+- Merging `origin/feat-diff-renderer-prototype`, if it's still wanted, will conflict with D9.
+- Bumping the gpui pin is now a one-line change; expect API breakage to fix each time.
 
 ## Manual checks
+
+Beyond the per-branch items below: after branch 10, Tab and Shift-Tab move focus through the
+window, and the window opens with the right size, title bar and traffic lights.
+
 
 `cargo test` doesn't render pixels or exercise the platform, so check these in the real window:
 

@@ -1,4 +1,3 @@
-extern crate gpui_kit as gpui;
 mod diff;
 rust_i18n::i18n!("app/diff/locales", fallback = "en");
 mod backend;
@@ -84,7 +83,6 @@ fn main() -> anyhow::Result<()> {
     ui::shell::application().run(move |cx| {
         ui::init(cx);
         diff::init(cx);
-        ui::theme::init(cx);
         rev::init(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
         if let Ok(service) = &backend {
