@@ -36,10 +36,12 @@ pub const DIFF_DELETED_BG: u32 = 0x3a141a;
 pub const DIFF_ADDED_EMPHASIS: u32 = 0x185c35;
 pub const DIFF_DELETED_EMPHASIS: u32 = 0x752734;
 
-/// The monospace font family of the active theme.
+/// The monospace font family of the active theme: the platform default, or the
+/// first installed alternative.
 pub fn mono_font_family(cx: &App) -> SharedString {
-    use gpui_kit::component::ActiveTheme as _;
-    cx.theme().mono_font_family.clone()
+    cx.try_global::<gpui_kit::base::Theme>()
+        .map(|theme| theme.tokens.typography.mono.clone())
+        .unwrap_or_else(|| gpui_kit::base::TypographyTokens::default().mono)
 }
 
 pub fn init(cx: &mut App) {
