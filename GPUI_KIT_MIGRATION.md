@@ -28,6 +28,7 @@ direct removes one of the two moving layers and lets us choose when to update gp
 | 4 | `gpui-direct-icons` | App-owned icons, title bar and window options | 107 |
 | 5 | `gpui-direct-syntax` | App-owned tree-sitter grammars, queries and syntax colours | 109 |
 | 6 | `gpui-direct-overlays` | App-owned button, motion, popover, popup, focus trap and tooltip | 113 |
+| 7 | `gpui-direct-markdown` | PR description markdown on `pulldown-cmark` and gpui text | 118 |
 
 ## Decisions
 
@@ -102,14 +103,32 @@ invisible, label-tagged child in test builds only (`ui::test::label_bounds`). Ne
 button clicks while disabled, transitions, popover open/Escape/click-outside, and Tab wrapping
 in a focus trap.
 
+### D7. Render PR-description markdown ourselves (`gpui-direct-markdown`).
+
+`ui/markdown.rs` parses with `pulldown-cmark` (no default features) into a small block tree and
+draws it with gpui's `StyledText`/`InteractiveText`: headings, paragraphs with bold, italic,
+strikethrough and inline code, links (click opens the browser), bullet, numbered and task lists,
+block quotes, fenced code highlighted by `app/syntax`, tables with alignment, and rules.
+
+*Choices:* HTML isn't rendered. Comments (PR templates are full of them) are dropped, `<br>`
+breaks the line, other tags are removed and their text kept. Images show their alt text as a
+link. Colours and sizes are app palette values (code and inline-code background `HOVER`, table
+header `SUBPANEL`, quote bar `CONTROL_BORDER`).
+
+*Lost:* the PR description text can no longer be selected and copied. gpui has no selectable
+text element; the kit's came from its window-wide `TextSelection`. If this matters, it can come
+back with the diff's own selection (step 2 below).
+
+The kit's `tree-sitter-*` features are now off; the grammars are only the app's direct
+dependencies. The language-name helper moved from `diff/` to `syntax/`, since markdown fences
+use it too.
+
 ## What's left, in order
 
-1. **Markdown:** `pulldown-cmark` and a small renderer on `StyledText`, with code blocks
-   highlighted by `app/syntax`.
-2. **Text field** (from gpui's input example). Needs a manual IME check.
-3. **Diff:** its own selection, scroll bounce, button, scrollbar and theme colours instead of the
+1. **Text field** (from gpui's input example). Needs a manual IME check.
+2. **Diff:** its own selection, scroll bounce, button, scrollbar and theme colours instead of the
    kit's.
-4. **Switch:** `gpui = { git = "https://github.com/zed-industries/zed", rev = "a36d485…" }`, remove
+3. **Switch:** `gpui = { git = "https://github.com/zed-industries/zed", rev = "a36d485…" }`, remove
    `extern crate gpui_kit as gpui`, drop gpui-kit. Then measure packages and build time.
 
 ## Manual checks
@@ -127,4 +146,6 @@ in a focus trap.
       Escape, click outside, focus returns to the trigger, Tab stays inside the branch popover,
       fade in/out (branch 6)
 - [ ] PR description hover card still opens and fades (branch 6)
+- [ ] PR description: headings, lists, task lists, links open the browser, inline code, fenced
+      code colours, tables, quotes; a real PR template with HTML comments (branch 7)
 - [ ] Buttons: hover, pressed, disabled look; VoiceOver reads labels and disabled state (branch 6)

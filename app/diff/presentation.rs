@@ -311,7 +311,7 @@ pub(crate) fn detected_language(path: &str) -> SharedString {
             _ => "text",
         },
     };
-    super::language::language_name(language)
+    crate::syntax::language_name(language)
 }
 
 #[cfg(test)]

@@ -8,7 +8,8 @@ The upstream Apache-2.0 license is included in LICENSE-APACHE.
 Rev owns this module and its tests. Syntax captures and their colours come from
 the app's `syntax` module. Shared controls, themes and text selection still use
 the published GPUI Kit APIs. The extracted
-language-name helper and diff-only translations retain their upstream behavior.
+language-name helper (now in `app/syntax/language.rs`) and diff-only translations
+retain their upstream behavior.
 Diff actions use the RevDiff context to avoid conflicting with the library's
 own diff bindings. Cargo uses the registry dependency without a path override.
 

@@ -4,7 +4,6 @@
 #![allow(dead_code, unused_imports)]
 mod conflict;
 mod document;
-mod language;
 mod parser;
 #[cfg(test)]
 mod parser_tests;

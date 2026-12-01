@@ -5,8 +5,11 @@ use std::ops::Range;
 use gpui::{FontStyle, FontWeight, HighlightStyle, SharedString, rgb};
 use tree_sitter_highlight::{HighlightConfiguration, HighlightEvent, Highlighter};
 
+mod language;
+pub(crate) use language::language_name;
+
 /// The grammar and highlight queries for a canonical language name (see
-/// `diff::language::language_name`), or `None` for plain text and languages
+/// [`language_name`]), or `None` for plain text and languages
 /// without a bundled grammar.
 fn grammar(language: &str) -> Option<(tree_sitter::Language, &'static str, &'static str)> {
     Some(match language {
