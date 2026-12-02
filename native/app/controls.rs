@@ -5,7 +5,7 @@ use gpui_kit::*;
 use gpui_kit::{
     assets::IconName,
     base::{Button as BaseButton, motion},
-    component::Icon,
+    component::{Icon, Sizable as _, spinner::Spinner},
 };
 
 pub(super) const LIST_ROW_HEIGHT: f32 = 26.;
@@ -65,6 +65,64 @@ pub(super) fn motion_transition() -> motion::Transition {
 
 pub(super) fn row() -> Div {
     div().flex().items_center().gap_2()
+}
+
+pub(super) fn empty_state(content: impl IntoElement) -> Div {
+    column()
+        .size_full()
+        .items_center()
+        .justify_center()
+        .p(px(POPOVER_PADDING))
+        .text_size(px(12.))
+        .line_height(px(HEADER_PILL_LINE_HEIGHT))
+        .text_color(rgb(palette().muted))
+        .child(
+            div()
+                .debug_selector(|| "empty-state".into())
+                .flex()
+                .child(content),
+        )
+}
+
+pub(super) fn empty_state_action(label: impl IntoElement, button: impl IntoElement) -> Div {
+    column()
+        .size_full()
+        .items_center()
+        .p(px(POPOVER_PADDING))
+        .text_size(px(12.))
+        .line_height(px(HEADER_PILL_LINE_HEIGHT))
+        .text_color(rgb(palette().muted))
+        .child(
+            column()
+                .flex_1()
+                .justify_end()
+                .items_center()
+                .pb(px(16.))
+                .child(label),
+        )
+        .child(button)
+        .child(div().flex_1())
+}
+
+pub(super) fn list_empty_state(label: impl Into<SharedString>) -> Div {
+    div()
+        .py(px(4.))
+        .px(px(8.))
+        .text_size(px(12.))
+        .line_height(px(HEADER_PILL_LINE_HEIGHT))
+        .text_color(rgb(palette().muted))
+        .child(label.into())
+}
+
+pub(super) fn loading_spinner() -> Spinner {
+    Spinner::new()
+        .icon(Icon::new(IconName::LoaderCircle))
+        .color(rgb(palette().muted).into())
+        .with_size(px(16.))
+}
+
+pub(super) fn shortcut_hint(keys: &'static str) -> Div {
+    div().text_color(rgb(palette().muted)).child(keys)
 }
 
 pub(super) fn column() -> Div {
@@ -226,6 +284,39 @@ pub(super) fn icon_button(
         .child(Icon::new(icon).size(px(14.)))
         .accessibility_label(label.clone())
         .with_tooltip(label.clone())
+}
+
+pub(super) fn pill_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    icon: Option<IconName>,
+) -> BaseButton {
+    let label = label.into();
+    BaseButton::new(id)
+        .h(px(HEADER_PILL_HEIGHT))
+        .flex_shrink_0()
+        .px(px(HEADER_PILL_PADDING))
+        .gap(px(6.))
+        .rounded(px(CONTROL_RADIUS))
+        .bg(rgb(palette().surface))
+        .border_1()
+        .border_color(rgb(palette().control_border))
+        .text_color(rgb(palette().text))
+        .text_size(px(12.))
+        .line_height(px(HEADER_PILL_LINE_HEIGHT))
+        .hover(|d| d.bg(rgb(palette().hover)).border_color(rgb(palette().selected_border)))
+        .focus_visible(|d| d.border_color(rgb(palette().focus)))
+        .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
+        .accessibility_label(label.clone())
+        .when_some(icon, |d, icon| {
+            d.child(
+                Icon::new(icon)
+                    .size(px(14.))
+                    .flex_shrink_0()
+                    .text_color(rgb(palette().muted)),
+            )
+        })
+        .child(label)
 }
 
 pub(super) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> BaseButton {
