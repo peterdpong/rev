@@ -1,4 +1,4 @@
-use super::agents::{Composer, PromptKind};
+use super::agents::{Composer, PromptKind, ThreadFilter};
 use super::*;
 use crate::theme::*;
 use controls::*;
@@ -202,13 +202,55 @@ impl Rev {
             }))
     }
 
-    fn queued_changes(&self, cx: &mut Context<Self>) -> Option<Div> {
+    fn thread_filters(&self, cx: &mut Context<Self>) -> Div {
+        let filter = self.agents.filter;
+        let choice = |id: &'static str, label: &'static str, value: ThreadFilter| {
+            button(id, label)
+                .h(px(24.))
+                .px(px(8.))
+                .when(filter == value, selected_surface)
+                .aria_selected(filter == value)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.agents.filter = value;
+                    cx.notify();
+                }))
+        };
+        row()
+            .flex_shrink_0()
+            .gap(px(UI_SPACING))
+            .p(px(UI_SPACING))
+            .border_b_1()
+            .border_color(rgb(BORDER))
+            .child(choice("threads-all", "All", ThreadFilter::All))
+            .child(choice("threads-changes", "Changes", ThreadFilter::Changes))
+            .child(choice(
+                "threads-archived",
+                "Archived",
+                ThreadFilter::Archived,
+            ))
+            .child(div().flex_1())
+            .child(
+                button("threads-this-file", "This file")
+                    .h(px(24.))
+                    .px(px(8.))
+                    .when(self.agents.this_file, selected_surface)
+                    .aria_selected(self.agents.this_file)
+                    .disabled(self.file.is_none())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.agents.this_file = !this.agents.this_file;
+                        cx.notify();
+                    })),
+            )
+    }
+
+    fn queued_changes(&self, file: Option<&str>, cx: &mut Context<Self>) -> Option<Div> {
         let review = self.review.as_ref()?;
         let queued: Vec<_> = self
             .state
             .comments
             .iter()
             .filter(|comment| comment.status == "queued")
+            .filter(|comment| file.is_none_or(|file| comment.selection.path == file))
             .cloned()
             .collect();
         if queued.is_empty() {
@@ -623,6 +665,24 @@ impl Rev {
             .when(open && can_reply, |d| {
                 d.child(self.reply_box(thread, active, cx))
             })
+            .when(open && question, |d| {
+                let id = thread.id.clone();
+                let archived = thread.archived;
+                d.child(
+                    row().justify_end().child(
+                        button(
+                            SharedString::from(format!("archive-{id}")),
+                            if archived { "Restore" } else { "Archive" },
+                        )
+                        .disabled(active)
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.archive_thread(id.clone(), !archived, window, cx)
+                            },
+                        )),
+                    ),
+                )
+            })
     }
 
     pub(super) fn agent_panel(
@@ -630,16 +690,34 @@ impl Rev {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let filter = self.agents.filter;
+        let file = self.agents.this_file.then(|| self.file.clone()).flatten();
         let mut threads: Vec<_> = self
             .state
             .threads
             .iter()
-            .filter(|thread| !thread.archived)
+            .filter(|thread| match filter {
+                ThreadFilter::Archived => thread.archived,
+                ThreadFilter::Changes => !thread.archived && thread.kind != "question",
+                ThreadFilter::All => !thread.archived,
+            })
+            .filter(|thread| {
+                file.as_deref()
+                    .is_none_or(|file| self.thread_matches_file(thread, file))
+            })
             .cloned()
             .collect();
         threads.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-        let queued = self.queued_changes(cx);
+        let queued = (filter != ThreadFilter::Archived)
+            .then(|| self.queued_changes(file.as_deref(), cx))
+            .flatten();
         let empty = threads.is_empty() && queued.is_none();
+        let empty_label = match (filter, file.is_some()) {
+            (ThreadFilter::Archived, _) => "No archived questions",
+            (_, true) => "Nothing about this file yet",
+            (ThreadFilter::Changes, false) => "No changes yet",
+            (ThreadFilter::All, false) => "No questions or changes yet",
+        };
         let review_composer = self
             .agents
             .composer
@@ -664,10 +742,15 @@ impl Rev {
             .child(
                 file_header_row()
                     .child(
-                        div()
+                        row()
                             .flex_1()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("Agent"),
+                            .gap(px(UI_SPACING))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child("Agent"))
+                            .child(
+                                div()
+                                    .text_color(rgb(MUTED))
+                                    .child(self.thread_count(None).to_string()),
+                            ),
                     )
                     .child(
                         icon_button("close-agent-panel", "Hide agent panel", IconName::PanelRightClose)
@@ -676,6 +759,7 @@ impl Rev {
                             })),
                     ),
             )
+            .child(self.thread_filters(cx))
             .child(
                 column()
                     .id("agent-panel-scroll")
@@ -699,7 +783,7 @@ impl Rev {
                                 .p(px(UI_SPACING))
                                 .text_size(px(12.))
                                 .text_color(rgb(MUTED))
-                                .child("No questions or changes yet"),
+                                .child(empty_label),
                         )
                     })
                     .children(queued)
