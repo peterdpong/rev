@@ -6,7 +6,7 @@ use crate::theme::*;
 use gpui_kit::{
     assets::IconName,
     base::{Button as BaseButton, Popover, motion},
-    component::Icon,
+    component::{Icon, Sizable, Size, spinner::Spinner},
 };
 
 pub(super) const SIDEBAR_WIDTH: f32 = 225.;
@@ -178,6 +178,7 @@ impl Rev {
                     let request = tab.request.clone();
                     let file = tab.file.clone();
                     let hover_group = SharedString::from(format!("review-row-{id}"));
+                    let running = self.agents.running_for(&tab.request);
 
                     group = group.child(
                         sidebar_row(hover_group.clone(), active)
@@ -203,6 +204,17 @@ impl Rev {
                                     },
                                 )),
                             )
+                            .when(running, |row| {
+                                row.child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .debug_selector({
+                                            let id = id.clone();
+                                            move || format!("tab-running-{id}")
+                                        })
+                                        .child(Spinner::new().with_size(Size::Small)),
+                                )
+                            })
                             .when(!working_tree, |row| {
                                 row.child(
                                     icon_button(
@@ -281,6 +293,9 @@ impl Render for Rev {
         self.file_list.update(cx, |list, cx| {
             list.sync_status(self.file.as_deref(), &self.state.viewed, self.loading, cx)
         });
+        let thread_counts = self.thread_counts();
+        self.file_list
+            .update(cx, |list, cx| list.set_thread_counts(thread_counts, cx));
 
         let files = self.review.iter().flat_map(|review| &review.files).map(|file| {
             let patch = self.patches.get(&file.path);
