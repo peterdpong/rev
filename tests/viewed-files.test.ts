@@ -101,3 +101,29 @@ test('a corrupt state file is moved aside instead of failing every update', asyn
   assert.deepEqual((await readReviewState(review)).viewed, {});
   assert.ok((await readdir(dir)).some((name) => name.includes('.corrupt-')));
 });
+
+test('agent builds can add comments to viewer-only saved state', async (t) => {
+  const review = await inspect(await fixture(t));
+  const patch = await filePatch(review, 'app.ts');
+  const folder = path.join(
+    (await git(review.repo, ['rev-parse', '--absolute-git-dir'])).trim(),
+    'rev',
+  );
+  await mkdir(folder, { recursive: true });
+  await writeFile(
+    path.join(folder, `${review.scopeKey}.json`),
+    JSON.stringify({ viewed: { 'app.ts': patch.digest } }),
+  );
+  const state = await readReviewState(review);
+  assert.deepEqual(state.comments, []);
+  const { addComment } = await import('../core/review-state');
+  await addComment(
+    review,
+    { path: 'app.ts', side: 'additions', start: 1, end: 1 },
+    'Explain this change',
+    patch.digest,
+  );
+  const updated = await readReviewState(review);
+  assert.equal(updated.comments.length, 1);
+  assert.equal(updated.viewed['app.ts'], patch.digest);
+});
