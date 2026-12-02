@@ -293,6 +293,8 @@ impl Render for Rev {
         self.diff.update(cx, |diff, cx| diff.sync_status(DiffViewStatus {
             path: self.file.clone(), loading: self.loading || self.patch_loading, files,
         }, cx));
+        let annotations = self.diff_annotations();
+        self.diff.update(cx, |diff, cx| diff.set_annotations(annotations, cx));
 
         let content =
             if self.review.is_some() {
@@ -475,7 +477,7 @@ impl Render for Rev {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::Rev;
     use crate::app::controls::MOTION_DURATION;
     use crate::app::{FileList, DiffView};
@@ -513,7 +515,7 @@ mod tests {
     }
 
     // Keep UI tests independent of the user's persisted workspace and backend.
-    fn fixture(window: &mut Window, cx: &mut Context<Rev>) -> Rev {
+    pub(in crate::app) fn fixture(window: &mut Window, cx: &mut Context<Rev>) -> Rev {
         let files: Vec<_> = (0..20_000)
             .map(|index| File {
                 path: format!("file{index:05}.rs"),
@@ -543,6 +545,7 @@ mod tests {
             patches: Default::default(),
             diff,
             file_list,
+            agents: Default::default(),
             commit_picker: Default::default(),
             pull_requests: Default::default(),
             without_pull_request: Default::default(),
