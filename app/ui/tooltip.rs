@@ -5,8 +5,8 @@ use gpui_kit::base::{
     ElementExt as _, Placement, Root, RootPlugin, TooltipOverlay, TooltipRequest,
 };
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::prelude::*;
-use gpui_kit::*;
+use gpui::prelude::*;
+use gpui::*;
 use std::{cell::Cell, rc::Rc};
 
 pub(crate) fn init(cx: &mut App) {
@@ -98,8 +98,8 @@ mod tests {
     use super::{HEADER_PILL_HEIGHT, Root, init, tooltip};
     use crate::ui::controls::icon_button;
     use crate::ui::theme::UI_SPACING;
-    use gpui_kit::assets::IconName;
-    use gpui_kit::{
+    use crate::ui::icon::IconName;
+    use gpui::{
         AnyView, AppContext as _, Context, IntoElement, Modifiers, ParentElement as _, Render,
         TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
     };
@@ -122,7 +122,7 @@ mod tests {
     #[gpui::test]
     fn tooltips_are_as_tall_as_a_header_pill(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::ui::theme::init(cx);
         });
         let (_, cx) = cx.add_window_view(|window, cx| TooltipHost {
@@ -150,7 +150,7 @@ mod tests {
     #[gpui::test]
     fn tooltips_sit_under_their_trigger(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::ui::theme::init(cx);
             init(cx);
         });

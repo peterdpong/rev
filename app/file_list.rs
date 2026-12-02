@@ -1,16 +1,10 @@
-use crate::ui::controls::*;
 use crate::file_tree::{self, EntryKind, FileTreeCache, TreeEntry};
+use crate::ui::controls::*;
+use crate::ui::icon::{Icon, IconName};
+use crate::ui::input::{TextFieldState, text_field, text_field_state};
 use crate::{model::File, ui::theme::*};
-use gpui_kit::prelude::*;
-use gpui_kit::*;
-use gpui_kit::{
-    assets::IconName,
-    base::Button as BaseButton,
-    component::{
-        Icon, Sizable,
-        input::{Input, InputState},
-    },
-};
+use gpui::prelude::*;
+use gpui::*;
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
@@ -22,7 +16,7 @@ pub(crate) enum FileListEvent {
 
 pub(crate) struct FileList {
     repo: String,
-    filter: Entity<InputState>,
+    filter: Entity<TextFieldState>,
     filter_text: String,
     tree: FileTreeCache,
     collapsed_folders: HashMap<String, HashSet<String>>,
@@ -40,7 +34,7 @@ impl EventEmitter<FileListEvent> for FileList {}
 
 impl FileList {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Find a file…"));
+        let filter = text_field_state("Find a file…", window, cx);
         let subscription = cx.observe(&filter, |this, filter, cx| {
             let value = filter.read(cx).value().to_string();
             if value != this.filter_text {
@@ -324,20 +318,13 @@ impl Render for FileList {
             .border_color(rgb(BORDER))
             .child(
                 file_header_row().child(
-                    Input::new(&self.filter)
+                    text_field(&self.filter)
                         .id("filter-files")
                         .focus_bordered(false)
-                        .small()
-                        .min_h(px(CONTROL_HEIGHT))
-                        .max_h(px(CONTROL_HEIGHT))
-                        .px(px(CONTROL_PADDING))
                         .py_0()
                         .gap(px(6.))
-                        .rounded(px(CONTROL_RADIUS))
                         .bg(rgb(SURFACE))
-                        .border_1()
                         .border_color(rgb(BORDER))
-                        .text_size(px(12.))
                         .line_height(px(HEADER_PILL_LINE_HEIGHT))
                         .prefix(
                             Icon::new(IconName::Search)
@@ -379,7 +366,7 @@ fn file_status_icon(id: impl Into<ElementId>, status: &str) -> Stateful<Div> {
 mod tests {
     use super::{FileList, FileListEvent};
     use crate::model::File;
-    use gpui_kit::{
+    use gpui::{
         AppContext, Context, Entity, IntoElement, Render, ScrollStrategy, TestAppContext,
         VisualTestContext, Window, div, prelude::*, px,
     };
@@ -423,7 +410,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -489,10 +476,10 @@ mod tests {
 
     #[gpui::test]
     fn file_clicks_emit_selection_and_are_ignored_while_loading(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestQueryExt;
+        use crate::ui::test::TestQueryExt;
 
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::ui::theme::init(cx);
         });
 
@@ -527,7 +514,7 @@ mod tests {
 
     #[gpui::test]
     fn filtering_preserves_repository_folders_and_selection_reveals_files(cx: &mut TestAppContext) {
-        cx.update(gpui_kit::init);
+        cx.update(crate::ui::init);
         let cx = cx.add_empty_window();
         let list = cx.update(|window, cx| {
             cx.new(|cx| {

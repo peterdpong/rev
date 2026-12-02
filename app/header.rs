@@ -1,20 +1,15 @@
-use crate::rev::*;
-use gpui_kit::prelude::*;
-use gpui_kit::*;
 use crate::branches::comparison::branch_comparison;
-use crate::ui::controls::*;
-use crate::ui::popover::*;
-use crate::view::SIDEBAR_WIDTH;
 use crate::model::{PullRequest, PullRequestStatus};
+use crate::rev::*;
+use crate::ui::controls::*;
+use crate::ui::icon::{Icon, IconName};
+use crate::ui::markdown::markdown;
+use crate::ui::popover::*;
+use crate::ui::shell::TitleBar;
 use crate::ui::theme::*;
-use gpui_kit::{
-    assets::IconName,
-    base::{Button as BaseButton, Popup},
-    component::{
-        Icon, TitleBar,
-        text::{TextView, TextViewStyle},
-    },
-};
+use crate::view::SIDEBAR_WIDTH;
+use gpui::prelude::*;
+use gpui::*;
 
 const COLLAPSED_HEADER_WIDTH: f32 = 112.;
 // Match the spacing between header pills.
@@ -159,12 +154,11 @@ impl RenderOnce for PrDescription {
                                     d.text_color(rgb(MUTED)).child("No description provided.")
                                 } else {
                                     let body = pr.body.trim_end().to_owned();
-                                    d.child(
-                                        TextView::markdown("pr-description-markdown", body).style(
-                                            TextViewStyle::default()
-                                                .paragraph_gap(rems(PR_CARD_GAP / 16.)),
-                                        ),
-                                    )
+                                    d.child(markdown(
+                                        "pr-description-markdown",
+                                        body,
+                                        rems(PR_CARD_GAP / 16.),
+                                    ))
                                 }
                             }),
                     ),
