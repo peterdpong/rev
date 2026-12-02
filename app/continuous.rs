@@ -1,6 +1,11 @@
-use super::*;
+use crate::diff::*;
+use crate::model::*;
+use crate::rev::*;
+use gpui_kit::*;
+use std::collections::HashMap;
+use serde_json::json;
 
-pub(super) fn prepare_patches(
+pub(crate) fn prepare_patches(
     entries: Vec<ReviewPatch>,
 ) -> (HashMap<String, FilePatch>, Vec<DiffFile>) {
     let mut patches = HashMap::new();
@@ -28,7 +33,7 @@ pub(super) fn prepare_patches(
         patches.insert(path, patch);
         files.push(file);
     }
-    files.sort_by(|a, b| super::file_tree::tree_order(a.path(), b.path()));
+    files.sort_by(|a, b| crate::file_tree::tree_order(a.path(), b.path()));
     (patches, files)
 }
 
@@ -76,7 +81,7 @@ mod tests {
 }
 
 impl Rev {
-    pub(super) fn set_active_file(&mut self, path: String, cx: &mut Context<Self>) {
+    pub(crate) fn set_active_file(&mut self, path: String, cx: &mut Context<Self>) {
         if self.file.as_ref() == Some(&path) {
             return;
         }
@@ -85,7 +90,7 @@ impl Rev {
         cx.notify();
     }
 
-    pub(super) fn load_patches(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn load_patches(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(review), Some(backend)) = (self.review.as_ref(), self.backend.clone()) else {
             return;
         };
@@ -138,7 +143,7 @@ impl Rev {
         cx.notify();
     }
 
-    pub(super) fn jump_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn jump_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(review) = self.review.as_ref() else {
             return;
         };
@@ -160,7 +165,7 @@ impl Rev {
         self.save_workspace();
     }
 
-    pub(super) fn mark_file_viewed(
+    pub(crate) fn mark_file_viewed(
         &mut self,
         path: String,
         window: &mut Window,

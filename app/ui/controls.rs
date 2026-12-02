@@ -1,25 +1,26 @@
-use crate::theme::*;
+use crate::ui::tooltip::TooltipExt as _;
+use crate::ui::theme::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use gpui_kit::{
     assets::IconName,
     base::{Button as BaseButton, motion},
-    component::{Icon, tooltip::Tooltip},
+    component::Icon,
 };
 
-pub(super) const LIST_ROW_HEIGHT: f32 = 26.;
-pub(super) const HEADER_PILL_LINE_HEIGHT: f32 = 16.;
-pub(super) const ICON_BUTTON_SIZE: f32 = 24.;
-pub(super) const HEADER_PILL_HEIGHT: f32 = 26.;
+pub(crate) const LIST_ROW_HEIGHT: f32 = 26.;
+pub(crate) const HEADER_PILL_LINE_HEIGHT: f32 = 16.;
+pub(crate) const ICON_BUTTON_SIZE: f32 = 24.;
+pub(crate) const HEADER_PILL_HEIGHT: f32 = 26.;
 // Include the shared outer inset above/below the pills and the bottom border.
-pub(super) const HEADER_HEIGHT: f32 = HEADER_PILL_HEIGHT + UI_SPACING * 2. + 1.;
-pub(super) const HEADER_PILL_PADDING: f32 = 10.;
+pub(crate) const HEADER_HEIGHT: f32 = HEADER_PILL_HEIGHT + UI_SPACING * 2. + 1.;
+pub(crate) const HEADER_PILL_PADDING: f32 = 10.;
 const FILE_HEADER_HEIGHT: f32 = CONTROL_HEIGHT + UI_SPACING * 2. + 1.;
 
 #[derive(IntoElement)]
-pub(super) struct FolderIcon {
-    pub(super) id: SharedString,
-    pub(super) expanded: bool,
+pub(crate) struct FolderIcon {
+    pub(crate) id: SharedString,
+    pub(crate) expanded: bool,
 }
 
 impl RenderOnce for FolderIcon {
@@ -56,21 +57,21 @@ impl RenderOnce for FolderIcon {
     }
 }
 
-pub(super) const MOTION_DURATION: std::time::Duration = std::time::Duration::from_millis(160);
+pub(crate) const MOTION_DURATION: std::time::Duration = std::time::Duration::from_millis(160);
 
-pub(super) fn motion_transition() -> motion::Transition {
+pub(crate) fn motion_transition() -> motion::Transition {
     motion::Transition::new(MOTION_DURATION).ease(ease_out_quint())
 }
 
-pub(super) fn row() -> Div {
+pub(crate) fn row() -> Div {
     div().flex().items_center().gap_2()
 }
 
-pub(super) fn column() -> Div {
+pub(crate) fn column() -> Div {
     div().flex().flex_col()
 }
 
-pub(super) fn file_header_row() -> Div {
+pub(crate) fn file_header_row() -> Div {
     row()
         .h(px(FILE_HEADER_HEIGHT))
         .flex_shrink_0()
@@ -83,7 +84,7 @@ pub(super) fn file_header_row() -> Div {
         .line_height(px(HEADER_PILL_LINE_HEIGHT))
 }
 
-pub(super) fn selected_surface<T: Styled>(element: T) -> T {
+pub(crate) fn selected_surface<T: Styled>(element: T) -> T {
     element
         .bg(rgb(SELECTED))
         .border_1()
@@ -92,7 +93,7 @@ pub(super) fn selected_surface<T: Styled>(element: T) -> T {
         .shadow_sm()
 }
 
-pub(super) fn viewed_button(viewed: bool, disabled: bool) -> BaseButton {
+pub(crate) fn viewed_button(viewed: bool, disabled: bool) -> BaseButton {
     BaseButton::new("viewed")
         .h(px(CONTROL_HEIGHT))
         .px(px(CONTROL_PADDING))
@@ -140,11 +141,11 @@ pub(super) fn viewed_button(viewed: bool, disabled: bool) -> BaseButton {
         .child("Viewed")
 }
 
-pub(super) fn icon_actions() -> Div {
+pub(crate) fn icon_actions() -> Div {
     row().gap(px(UI_SPACING)).flex_shrink_0()
 }
 
-pub(super) fn header_pill() -> Div {
+pub(crate) fn header_pill() -> Div {
     row()
         .h(px(HEADER_PILL_HEIGHT))
         .min_w_0()
@@ -177,7 +178,7 @@ fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Base
         .child(label)
 }
 
-pub(super) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> BaseButton {
+pub(crate) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> BaseButton {
     button_base(id, label)
         .bg(rgb(TEXT))
         .text_color(rgb(BG))
@@ -185,7 +186,7 @@ pub(super) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedSt
         .hover(|d| d.bg(rgb(0xffffff)).border_color(rgb(0xffffff)))
 }
 
-pub(super) fn choice_button(id: impl Into<ElementId>, selected: bool) -> BaseButton {
+pub(crate) fn choice_button(id: impl Into<ElementId>, selected: bool) -> BaseButton {
     BaseButton::new(id)
         .w_full()
         .h(px(CHOICE_ROW_HEIGHT))
@@ -206,7 +207,7 @@ pub(super) fn choice_button(id: impl Into<ElementId>, selected: bool) -> BaseBut
         .aria_selected(selected)
 }
 
-pub(super) fn icon_button(
+pub(crate) fn icon_button(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     icon: IconName,
@@ -224,10 +225,10 @@ pub(super) fn icon_button(
         .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
         .child(Icon::new(icon).size(px(14.)))
         .accessibility_label(label.clone())
-        .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
+        .with_tooltip(label.clone())
 }
 
-pub(super) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> BaseButton {
+pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> BaseButton {
     button_base(id, label).hover(|d| d.bg(rgb(HOVER)))
 }
 
@@ -237,7 +238,7 @@ const PILL_TEXT_SIZE: f32 = 12.;
 /// Slides a header pill to its new width when its content changes. Returns the
 /// width while sliding, or `None` once settled. `fixed_width` is everything
 /// except the label: padding, border, icons and gaps.
-pub(super) fn sliding_pill_width(
+pub(crate) fn sliding_pill_width(
     id: &'static str,
     label: &str,
     fixed_width: f32,
@@ -283,7 +284,7 @@ pub(super) fn sliding_pill_width(
 const COPIED_DURATION: std::time::Duration = std::time::Duration::from_millis(1500);
 
 #[derive(IntoElement)]
-pub(super) struct CopyButton {
+pub(crate) struct CopyButton {
     id: SharedString,
     text: SharedString,
     label: SharedString,
@@ -291,7 +292,7 @@ pub(super) struct CopyButton {
 }
 
 impl CopyButton {
-    pub(super) fn new(
+    pub(crate) fn new(
         id: impl Into<SharedString>,
         text: impl Into<SharedString>,
         label: impl Into<SharedString>,
@@ -335,7 +336,7 @@ impl RenderOnce for CopyButton {
             .hover(|d| d.bg(rgb(HOVER)).text_color(rgb(TEXT)))
             .focus_visible(|d| d.border_color(rgb(FOCUS)))
             .accessibility_label(label.clone())
-            .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
+            .with_tooltip(label.clone())
             .child(
                 Icon::new(if copied {
                     IconName::Check

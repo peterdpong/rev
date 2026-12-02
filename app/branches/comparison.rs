@@ -1,12 +1,12 @@
-use super::*;
-use super::controls::*;
-use crate::theme::*;
+use gpui_kit::*;
+use crate::ui::controls::*;
+use crate::ui::theme::*;
 use gpui_kit::{
     assets::IconName,
     component::{ActiveTheme as _, Icon},
 };
 
-pub(super) const BRANCH_PILL_HEIGHT: f32 = 20.;
+pub(crate) const BRANCH_PILL_HEIGHT: f32 = 20.;
 
 fn branch_pill() -> Div {
     row()
@@ -31,7 +31,7 @@ fn branch_name(name: String, cx: &App) -> Div {
         .child(name)
 }
 
-pub(super) fn branch_comparison(base: String, head: String, cx: &App) -> Stateful<Div> {
+pub(crate) fn branch_comparison(base: String, head: String, cx: &App) -> Stateful<Div> {
     row()
         .id("branch-comparison")
         .min_w_0()
