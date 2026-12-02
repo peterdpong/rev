@@ -79,6 +79,7 @@ pub fn bind_shortcuts(cx: &mut App) {
         KeyBinding::new("escape", ClosePopover, Some("RevPopover > Input")),
         KeyBinding::new("cmd-enter", Submit, Some("RevComposer > Input")),
         KeyBinding::new("escape", ClosePopover, Some("RevComposer > Input")),
+        KeyBinding::new("cmd-enter", Submit, Some("RevThread > Input")),
         KeyBinding::new("cmd-1", PromptAsk, Some("RevComposer")),
         KeyBinding::new("cmd-2", PromptChange, Some("RevComposer")),
         KeyBinding::new("ctrl-tab", TogglePromptMode, Some("RevComposer")),
