@@ -1275,21 +1275,22 @@ fn render_file_header(
                 .relative().left(header_offset).w(header_width)
                 .min_w_0()
                 .p(px(UI_SPACING))
-                .gap(px(UI_SPACING))
+                .gap(px(6.))
                 .child(
+                    // Match the file tree's folder chevron.
                     gpui_kit::base::Button::new("collapse-file")
-                        .size(px(24.))
+                        .size(px(16.))
                         .flex_shrink_0()
                         .rounded(px(CONTROL_RADIUS))
                         .text_color(rgb(palette().muted))
-                        .hover(|this| this.bg(rgb(palette().hover)).text_color(rgb(palette().text)))
+                        .hover(|this| this.text_color(rgb(palette().text)))
                         .child(
                             Icon::new(if collapsed {
                                 IconName::ChevronRight
                             } else {
                                 IconName::ChevronDown
                             })
-                            .size(px(14.)),
+                            .size(px(12.)),
                         )
                         .accessibility_label(
                             if collapsed {
