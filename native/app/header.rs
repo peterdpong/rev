@@ -422,6 +422,19 @@ impl Rev {
             )
             .child(
                 icon_button(
+                    "agent-panel",
+                    if self.agents.panel_open {
+                        "Hide agent panel"
+                    } else {
+                        "Show agent panel"
+                    },
+                    IconName::Bot,
+                )
+                .when(self.agents.panel_open, selected_surface)
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_agent_panel(window, cx))),
+            )
+            .child(
+                icon_button(
                     "file-view-mode",
                     if single_file {
                         "Show all files"

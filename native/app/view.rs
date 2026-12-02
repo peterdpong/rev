@@ -310,7 +310,10 @@ impl Render for Rev {
                             .flex_1()
                             .min_h_0()
                             .child(self.file_list.clone())
-                            .child(self.diff.clone()),
+                            .child(self.diff.clone())
+                            .when(self.agents.panel_open, |row| {
+                                row.child(self.agent_panel(window, cx))
+                            }),
                     )
                     .into_any_element()
             } else {
@@ -346,7 +349,7 @@ impl Render for Rev {
             cx,
         );
 
-        let status = if !self.branch_popover.is_open() {
+        let status = if !self.branch_popover.is_open() && self.agents.composer.is_none() {
             self.error.clone()
         } else {
             None
@@ -417,6 +420,12 @@ impl Render for Rev {
                         cx,
                     );
                 }
+            }))
+            .on_action(cx.listener(|this, _: &AskAgent, window, cx| {
+                this.ask_about_review(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ToggleAgentPanel, window, cx| {
+                this.toggle_agent_panel(window, cx)
             }))
             .on_action(cx.listener(|this, _: &CopyFilePath, _, cx| {
                 if let Some(path) = &this.file {
@@ -545,7 +554,7 @@ pub(super) mod tests {
             patches: Default::default(),
             diff,
             file_list,
-            agents: Default::default(),
+            agents: super::agents::Agents::new(window, cx),
             commit_picker: Default::default(),
             pull_requests: Default::default(),
             without_pull_request: Default::default(),
