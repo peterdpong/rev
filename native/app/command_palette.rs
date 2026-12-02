@@ -39,7 +39,7 @@ fn palette_item(
                 Icon::new(icon)
                     .size(px(14.))
                     .flex_shrink_0()
-                    .text_color(rgb(MUTED)),
+                    .text_color(rgb(palette().muted)),
             )
             .child(
                 div()
@@ -53,7 +53,7 @@ fn palette_item(
                     Icon::new(IconName::Check)
                         .size(px(12.))
                         .flex_shrink_0()
-                        .text_color(rgb(MUTED)),
+                        .text_color(rgb(palette().muted)),
                 )
             })
     })
@@ -146,7 +146,7 @@ impl Sift {
                     .w_full()
                     .text_center()
                     .text_size(px(12.))
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(palette().muted))
                     .child("No results found.")
             })
             .on_confirm(move |index, window, cx| {
