@@ -16,6 +16,7 @@ pub(super) struct Agents {
     pub(super) prompt: Entity<TextareaState>,
     pub(super) drafts: HashMap<String, String>,
     pub(super) new_session: bool,
+    pub(super) prompt_kind: PromptKind,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -80,6 +81,7 @@ impl Agents {
             }),
             drafts: HashMap::new(),
             new_session: false,
+            prompt_kind: PromptKind::Ask,
         }
     }
 
@@ -727,6 +729,33 @@ impl Sift {
         );
     }
 
+    pub(super) fn prompt_kind(&self) -> PromptKind {
+        if self
+            .agents
+            .composer
+            .as_ref()
+            .is_some_and(Composer::is_review)
+        {
+            PromptKind::Ask
+        } else {
+            self.agents.prompt_kind
+        }
+    }
+
+    pub(super) fn set_prompt_kind(&mut self, kind: PromptKind, cx: &mut Context<Self>) {
+        if self.submitting
+            || self
+                .agents
+                .composer
+                .as_ref()
+                .is_none_or(Composer::is_review)
+        {
+            return;
+        }
+        self.agents.prompt_kind = kind;
+        cx.notify();
+    }
+
     pub(super) fn toggle_agent_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.review.is_none() {
             return;
@@ -999,7 +1028,7 @@ mod tests {
     #[gpui::test]
     fn the_composer_opens_beneath_selected_lines_and_keeps_its_draft(cx: &mut TestAppContext) {
         let (view, cx) = app(cx, reviewing);
-        cx.update(|_, cx| crate::app::bind_shortcuts(cx));
+        cx.update(|_, cx| crate::app::init(cx));
         show_diff(&view, cx);
         let range = DiffLineRange::new("a.rs", DiffSide::Modified, 2, 2);
 
@@ -1092,5 +1121,39 @@ mod tests {
         cx.simulate_click(toggle.center(), Default::default());
         draw(cx);
         assert!(cx.debug_bounds("agent-panel").is_none());
+    }
+
+    #[gpui::test]
+    fn prompt_tabs_switch_with_shortcuts_and_pick_the_submit(cx: &mut TestAppContext) {
+        let (view, cx) = app(cx, reviewing);
+        cx.update(|_, cx| crate::app::init(cx));
+        show_diff(&view, cx);
+        let range = DiffLineRange::new("a.rs", DiffSide::Modified, 2, 2);
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| app.open_line_composer(&range, window, cx))
+        });
+        draw(cx);
+        let kind = |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).prompt_kind());
+
+        cx.simulate_keystrokes("cmd-2");
+        assert_eq!(kind(cx), PromptKind::Change);
+        cx.simulate_keystrokes("ctrl-tab");
+        assert_eq!(kind(cx), PromptKind::Ask);
+        cx.simulate_keystrokes("cmd-2");
+
+        cx.simulate_keystrokes("cmd-enter");
+        assert_eq!(
+            cx.update(|_, cx| view.read(cx).error.clone()).as_deref(),
+            Some("Describe the change.")
+        );
+
+        cx.update(|window, cx| view.update(cx, |app, cx| app.ask_about_review(window, cx)));
+        assert_eq!(
+            kind(cx),
+            PromptKind::Ask,
+            "review questions are always asks"
+        );
+        cx.simulate_keystrokes("cmd-2");
+        assert_eq!(kind(cx), PromptKind::Ask);
     }
 }

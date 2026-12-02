@@ -59,7 +59,10 @@ gpui_kit::actions!(
         CopyFilePath,
         OpenSettings,
         AskAgent,
-        ToggleAgentPanel
+        ToggleAgentPanel,
+        PromptAsk,
+        PromptChange,
+        TogglePromptMode
     ]
 );
 
@@ -86,6 +89,10 @@ fn bind_shortcuts(cx: &mut App) {
         KeyBinding::new("escape", ClosePopover, Some("SiftPopover > Input")),
         KeyBinding::new("cmd-enter", Submit, Some("SiftComposer > Input")),
         KeyBinding::new("escape", ClosePopover, Some("SiftComposer > Input")),
+        KeyBinding::new("cmd-1", PromptAsk, Some("SiftComposer")),
+        KeyBinding::new("cmd-2", PromptChange, Some("SiftComposer")),
+        KeyBinding::new("ctrl-tab", TogglePromptMode, Some("SiftComposer")),
+        KeyBinding::new("ctrl-shift-tab", TogglePromptMode, Some("SiftComposer")),
     ]);
 }
 
