@@ -28,7 +28,7 @@ fn sidebar_item(
         .rounded(px(CONTROL_RADIUS))
         .border_1()
         .border_color(rgba(0x00000000))
-        .focus_visible(|d| d.border_color(rgb(FOCUS)))
+        .focus_visible(|d| d.border_color(rgb(palette().focus)))
         .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
         .accessibility_label(label.clone())
         .child(icon)
@@ -46,7 +46,7 @@ fn sidebar_row(id: impl Into<ElementId>, selected: bool) -> Stateful<Div> {
         .border_1()
         .border_color(rgba(0x00000000))
         .when(selected, selected_surface)
-        .hover(move |d| if selected { d } else { d.bg(rgb(HOVER)) })
+        .hover(move |d| if selected { d } else { d.bg(rgb(palette().hover)) })
 }
 
 impl Rev {
@@ -194,7 +194,7 @@ impl Rev {
                                     })
                                     .size(px(14.))
                                     .flex_shrink_0()
-                                    .text_color(rgb(MUTED)),
+                                    .text_color(rgb(palette().muted)),
                                 )
                                 .aria_selected(active)
                                 .on_click(cx.listener(
@@ -233,16 +233,32 @@ impl Rev {
 
         column()
             .id("project-sidebar")
+            .debug_selector(|| "project-sidebar".into())
+            .relative()
             .track_focus(&self.sidebar_focus)
             .w(px(SIDEBAR_WIDTH))
             .h_full()
             .flex_shrink_0()
-            .bg(rgb(PANEL))
+            .bg(rgb(palette().panel))
             .border_r_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(palette().border))
+            .when(self.workspace.projects.is_empty(), |d| {
+                d.child(
+                    div().absolute().inset_0().child(
+                        empty_state_action(
+                            div()
+                                .debug_selector(|| "sidebar-empty-label".into())
+                                .child("No repositories"),
+                            div().h(px(HEADER_PILL_HEIGHT)),
+                        )
+                        .debug_selector(|| "sidebar-empty".into()),
+                    ),
+                )
+                .child(div().flex_1())
+            })
             .child(
                 row()
-                    .h(px(ICON_BUTTON_SIZE + UI_SPACING * 2.))
+                    .h(px(HEADER_PILL_HEIGHT + UI_SPACING * 2.))
                     .flex_shrink_0()
                     .pl(px(UI_SPACING + 8.))
                     .pr(px(UI_SPACING))
@@ -251,25 +267,40 @@ impl Rev {
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_size(px(12.))
-                            .text_color(rgb(MUTED))
+                            .text_color(rgb(palette().muted))
                             .child("Repos"),
                     )
                     .child(
                         icon_button("add-project", "Open repository", IconName::Plus)
+                            .debug_selector(|| "add-project".into())
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.pick_folder(window, cx)),
                             ),
                     ),
             )
+            .when(!self.workspace.projects.is_empty(), |d| {
+                d.child(
+                    div()
+                        .id("projects")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .px(px(UI_SPACING))
+                        .pb(px(UI_SPACING))
+                        .child(projects),
+                )
+            })
             .child(
-                div()
-                    .id("projects")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
+                row()
+                    .id("sidebar-footer")
+                    .debug_selector(|| "sidebar-footer".into())
+                    .h(px(HEADER_PILL_HEIGHT + UI_SPACING * 2.))
+                    .flex_shrink_0()
                     .px(px(UI_SPACING))
-                    .pb(px(UI_SPACING))
-                    .child(projects),
+                    .justify_end()
+                    .border_t_1()
+                    .border_color(rgb(palette().border))
+                    .child(self.settings_button(cx)),
             )
             .into_any_element()
     }
@@ -312,22 +343,21 @@ impl Render for Rev {
                     )
                     .into_any_element()
             } else {
-                column()
+                div()
                     .flex_1()
                     .h_full()
-                    .items_center()
-                    .justify_center()
-                    .gap_4()
-                    .child(
+                    .child(empty_state_action(
                         div()
-                            .text_size(px(24.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("Open a review"),
-                    )
-                    .child(row().child(
-                        primary_button("welcome-open", "Open folder").on_click(
-                            cx.listener(|this, _, window, cx| this.pick_folder(window, cx)),
-                        ),
+                            .debug_selector(|| "welcome-title".into())
+                            .text_size(px(18.))
+                            .line_height(px(22.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(rgb(palette().text))
+                            .child("Open a repository to review"),
+                        pill_button("welcome-open", "Open repository", None)
+                            .debug_selector(|| "welcome-open".into())
+                            .child(shortcut_hint("⌘O"))
+                            .on_click(cx.listener(|this, _, window, cx| this.pick_folder(window, cx))),
                     ))
                     .into_any_element()
             };
@@ -354,8 +384,8 @@ impl Render for Rev {
             .id("rev")
             .relative()
             .size_full()
-            .bg(rgb(BG))
-            .text_color(rgb(TEXT))
+            .bg(rgb(palette().bg))
+            .text_color(rgb(palette().text))
             .text_size(px(13.))
             .font_family(".AppleSystemUIFont")
             .track_focus(&self.focus)
@@ -375,12 +405,16 @@ impl Render for Rev {
                     this.navigate_file(-1, window, cx)
                 }),
             )
+            .on_action(
+                cx.listener(|this, _: &OpenSettings, window, cx| this.open_settings(window, cx)),
+            )
             .on_action(cx.listener(|this, _: &MarkViewed, window, cx| {
                 if !this.branch_popover.is_open() {
                     this.mark_viewed(window, cx);
                 }
             }))
             .child(self.review_header(sidebar_openness, window, cx))
+            .child(self.settings_modal(window, cx))
             .child(
                 row()
                     .items_start()
@@ -413,8 +447,8 @@ impl Render for Rev {
                         .p(px(UI_SPACING))
                         .gap(px(UI_SPACING))
                         .border_t_1()
-                        .border_color(rgb(BORDER))
-                        .child(div().flex_1().text_color(rgb(DANGER)).child(error))
+                        .border_color(rgb(palette().border))
+                        .child(div().flex_1().text_color(rgb(palette().danger)).child(error))
                         .child(
                             icon_button("dismiss-error", "Dismiss error", IconName::Close)
                                 .on_click(cx.listener(|this, _, _, cx| {
@@ -485,6 +519,11 @@ mod tests {
             backend: None,
             workspace: WorkspaceState::default(),
             data_dir: Default::default(),
+            settings: Default::default(),
+            settings_open: false,
+            settings_focus: cx.focus_handle(),
+            settings_section: Default::default(),
+            connections: Default::default(),
             review: Some(Review {
                 files,
                 ..Default::default()
@@ -530,12 +569,11 @@ mod tests {
 
     #[gpui::test]
     fn welcome_screen_opens_and_can_choose_a_repository(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestQueryExt;
-
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
             crate::theme::init(cx);
+            crate::app::bind_shortcuts(cx);
         });
         let (view, cx) = cx.add_window_view(|window, cx| {
             let mut app = fixture(window, cx);
@@ -543,7 +581,17 @@ mod tests {
             app
         });
         draw(cx);
-        let open_folder = cx.update(|window, _| window.find_by_label("Open folder").bounds());
+        let open_folder = cx.debug_bounds("welcome-open").unwrap();
+        assert_eq!(open_folder.size.height, px(super::HEADER_PILL_HEIGHT));
+        let title = cx.debug_bounds("welcome-title").unwrap();
+        assert_eq!(title.center().x, open_folder.center().x);
+        assert!(title.bottom() < open_folder.top());
+        let sidebar = cx.debug_bounds("project-sidebar").unwrap();
+        let sidebar_empty = cx.debug_bounds("sidebar-empty").unwrap();
+        let sidebar_label = cx.debug_bounds("sidebar-empty-label").unwrap();
+        assert!((sidebar_empty.center().x - sidebar.center().x).abs() < px(1.));
+        assert!((sidebar_label.center().x - sidebar.center().x).abs() < px(1.));
+        assert_eq!(sidebar_label.bottom(), title.bottom());
         cx.simulate_mouse_move(open_folder.center(), None, Default::default());
         draw(cx);
         cx.simulate_click(open_folder.center(), Default::default());
@@ -560,6 +608,22 @@ mod tests {
             assert!(app.review.is_none());
             assert!(app.error.is_none());
         });
+
+        cx.update(|window, cx| {
+            let focus = view.read(cx).focus.clone();
+            focus.focus(window, cx);
+        });
+        cx.simulate_keystrokes("cmd-o");
+        assert!(
+            cx.did_prompt_for_paths(),
+            "⌘O, shown in the button, opens the picker"
+        );
+        cx.simulate_path_prompt_response(|_| None);
+        draw(cx);
+        let add_project = cx.debug_bounds("add-project").unwrap();
+        cx.simulate_click(add_project.center(), Default::default());
+        assert!(cx.did_prompt_for_paths(), "the empty state doesn't cover the plus button");
+        cx.simulate_path_prompt_response(|_| None);
     }
 
     #[gpui::test]
@@ -840,7 +904,7 @@ mod tests {
         let base = cx.debug_bounds("branch-base").unwrap();
         let head = cx.debug_bounds("branch-head").unwrap();
         let copy = cx.debug_bounds("copy-branch").unwrap();
-        let height = px(crate::app::branch_comparison::BRANCH_PILL_HEIGHT);
+        let height = px(crate::app::controls::HEADER_PILL_HEIGHT);
         assert_eq!((base.size.height, head.size.height), (height, height));
         assert_eq!(base.top(), head.top(), "keep both pills on one line");
         assert!(base.right() < head.left(), "base before head");
@@ -862,9 +926,10 @@ mod tests {
             "align the counts with the pill's left edge"
         );
         assert!(
-            copy.left() > head.left() && copy.right() <= head.right(),
-            "join the copy button to the head pill: {head:?}, {copy:?}"
+            copy.left() > head.right() && copy.left() - head.right() <= px(4.),
+            "place the copy button just after the head pill: {head:?}, {copy:?}"
         );
+        assert_eq!(copy.size.height, head.size.height);
 
         cx.simulate_click(copy.center(), Default::default());
         draw(cx);
@@ -1197,7 +1262,7 @@ mod tests {
                     .size_full()
                     .p_4()
                     .child(
-                        super::header_pill()
+                        super::interactive_pill()
                             .w(px(200.))
                             .child(crate::app::header::PrDescription {
                                 id: "animated-pr-description".into(),
@@ -1265,5 +1330,86 @@ mod tests {
             cx.debug_bounds("pr-description-content").is_none(),
             "unmount after the fade finishes"
         );
+    }
+
+    #[gpui::test]
+    fn settings_change_the_diff_layout_and_are_saved(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::diff::init(cx);
+            crate::theme::init(cx);
+        });
+        let data_dir = std::env::temp_dir().join(format!("rev-settings-{}", std::process::id()));
+        let (view, cx) = cx.add_window_view(|window, cx| Rev {
+            data_dir: data_dir.clone(),
+            ..fixture(window, cx)
+        });
+        cx.update(|window, cx| view.update(cx, |app, cx| app.open_settings(window, cx)));
+        draw(cx);
+        cx.executor().advance_clock(MOTION_DURATION);
+        draw(cx);
+        assert!(cx.debug_bounds("settings-modal").is_some());
+
+        let layout = cx.debug_bounds("diff-layout").unwrap();
+        cx.simulate_click(
+            gpui_kit::point(layout.right() - px(12.), layout.center().y),
+            Default::default(),
+        );
+        draw(cx);
+        cx.update(|_, cx| {
+            let app = view.read(cx);
+            assert_eq!(app.settings.diff_layout, crate::settings::DiffLayout::Split);
+            assert!(app.diff.read(cx).is_split(cx));
+        });
+        let saved = crate::client_state::ClientState::load(&data_dir).unwrap();
+        assert_eq!(saved.settings.diff_layout, crate::settings::DiffLayout::Split);
+
+        cx.simulate_keystrokes("escape");
+        draw(cx);
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(50));
+        draw(cx);
+        assert!(
+            cx.debug_bounds("settings-modal").is_some(),
+            "keep the modal while it fades out"
+        );
+        cx.executor().advance_clock(MOTION_DURATION);
+        draw(cx);
+        assert!(
+            cx.debug_bounds("settings-modal").is_none(),
+            "unmount after the fade finishes"
+        );
+        let _ = std::fs::remove_dir_all(&data_dir);
+    }
+
+    #[gpui::test]
+    fn connections_section_lists_tool_status(cx: &mut TestAppContext) {
+        use crate::app::connections::{ConnectionState, ConnectionStatus};
+        use crate::app::settings_modal::SettingsSection;
+
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::diff::init(cx);
+            crate::theme::init(cx);
+        });
+        let (view, cx) = cx.add_window_view(|window, cx| fixture(window, cx));
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.connections.statuses = Some(Ok(vec![ConnectionStatus {
+                    id: "gh".into(),
+                    name: "GitHub CLI".into(),
+                    description: "Pull request details".into(),
+                    state: ConnectionState::SignedOut,
+                    version: Some("2.62.0".into()),
+                    account: None,
+                    detail: Some("Run gh auth login in a terminal.".into()),
+                }]));
+                app.open_settings(window, cx);
+                app.settings_section = SettingsSection::Connections;
+            })
+        });
+        draw(cx);
+        assert!(cx.debug_bounds("settings-modal").is_some());
+        assert!(cx.debug_bounds("connection-gh").is_some());
     }
 }

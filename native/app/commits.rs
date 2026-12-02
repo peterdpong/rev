@@ -236,7 +236,7 @@ fn commit_selection_mark(selected: bool) -> Div {
         d.child(
             Icon::new(IconName::Check)
                 .size(px(14.))
-                .text_color(rgb(TEXT)),
+                .text_color(rgb(palette().text)),
         )
     })
 }
@@ -251,7 +251,7 @@ impl Rev {
     ) -> AnyElement {
         let label = CommitPicker::label(review);
         // Padding, border, chevron and the gap before it.
-        const FIXED_WIDTH: f32 = HEADER_PILL_PADDING * 2. + 2. + 12. + 6.;
+        const FIXED_WIDTH: f32 = HEADER_PILL_PADDING * 2. + 2. + PILL_ICON_SIZE + 6.;
         let width = sliding_pill_width(
             "commit-pill-width",
             &label,
@@ -265,35 +265,23 @@ impl Rev {
         let requested = self.commit_picker.open;
         let open = self.commit_picker.ready();
         let this = cx.entity().downgrade();
-        let trigger = BaseButton::new("commit-picker-trigger")
+        let trigger = pill_surface(BaseButton::new("commit-picker-trigger"))
             .debug_selector(|| "commit-picker-pill".into())
-            .h(px(HEADER_PILL_HEIGHT))
             .max_w(px(MAX_PILL_WIDTH))
             .when_some(width, |d, w| d.w(w))
-            .min_w_0()
-            .px(px(HEADER_PILL_PADDING))
-            .gap(px(6.))
-            .rounded(px(CONTROL_RADIUS))
-            .bg(rgb(SURFACE))
-            .border_1()
-            .border_color(rgb(CONTROL_BORDER))
-            .text_size(px(12.))
-            .line_height(px(HEADER_PILL_LINE_HEIGHT))
-            .text_color(rgb(TEXT))
-            .hover(|d| d.bg(rgb(HOVER)).border_color(rgb(SELECTED_BORDER)))
             .styles(|styles| {
-                styles.selected(|d| d.bg(rgb(HOVER)).border_color(rgb(SELECTED_BORDER)))
+                styles.selected(|d| d.bg(rgb(palette().hover)).border_color(rgb(palette().selected_border)))
             })
-            .focus_visible(|d| d.border_color(rgb(FOCUS)))
+            .focus_visible(|d| d.border_color(rgb(palette().focus)))
             .selected(requested)
             .aria_expanded(open)
             .accessibility_label(format!("Commits: {label}"))
             .child(div().flex_1().min_w_0().truncate().child(label))
             .child(
                 Icon::new(IconName::ChevronDown)
-                    .size(px(12.))
+                    .size(px(PILL_ICON_SIZE))
                     .flex_shrink_0()
-                    .text_color(rgb(MUTED)),
+                    .text_color(rgb(palette().muted)),
             );
 
         let popover = AnimatedPopover::new("commit-picker", open, window, cx);
@@ -345,7 +333,7 @@ impl Rev {
                                     .gap(px(UI_SPACING))
                                     .text_size(px(11.))
                                     .line_height(px(14.))
-                                    .text_color(rgb(MUTED))
+                                    .text_color(rgb(palette().muted))
                                     .child(
                                         div()
                                             .font_family("Menlo")
@@ -382,7 +370,7 @@ impl Rev {
             .w(px(MENU_WIDTH))
             .p(px(UI_SPACING))
             .gap(px(UI_SPACING))
-            .text_color(rgb(TEXT))
+            .text_color(rgb(palette().text))
             .child(
                 choice_button("all-commits", all)
                     .h(px(CONTROL_HEIGHT))
@@ -393,7 +381,7 @@ impl Rev {
                         d.child(
                             div()
                                 .text_size(px(11.))
-                                .text_color(rgb(MUTED))
+                                .text_color(rgb(palette().muted))
                                 .child(if total == 1 {
                                     "1 commit".to_owned()
                                 } else {
@@ -405,7 +393,7 @@ impl Rev {
                         cx.listener(|this, _, window, cx| this.choose_all_commits(window, cx)),
                     ),
             )
-            .child(div().h(px(1.)).flex_shrink_0().bg(rgb(BORDER)))
+            .child(div().h(px(1.)).flex_shrink_0().bg(rgb(palette().border)))
             .when(!picker.commits.is_empty(), |body| {
                 body.child(
                     uniform_list(
@@ -430,7 +418,7 @@ impl Rev {
                         .px(px(CONTROL_PADDING))
                         .py(px(UI_SPACING))
                         .text_size(px(12.))
-                        .text_color(rgb(MUTED))
+                        .text_color(rgb(palette().muted))
                         .child("Loading commits…"),
                 )
             })
@@ -442,14 +430,14 @@ impl Rev {
                             .px(px(CONTROL_PADDING))
                             .py(px(UI_SPACING))
                             .text_size(px(12.))
-                            .text_color(rgb(MUTED))
+                            .text_color(rgb(palette().muted))
                             .child("No commits on this branch."),
                     )
                 },
             )
             .when(picker.has_more && !picker.loading, |body| {
                 body.child(
-                    button("older-commits", "Load older commits")
+                    pill_button("older-commits", "Load older commits", None)
                         .w_full()
                         .on_click(
                             cx.listener(|this, _, window, cx| this.load_more_commits(window, cx)),

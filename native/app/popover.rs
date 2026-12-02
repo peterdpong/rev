@@ -9,9 +9,9 @@ const POPOVER_RISE: f32 = 6.;
 
 pub(super) fn popover_surface() -> Div {
     column()
-        .bg(rgb(SURFACE))
+        .bg(rgb(palette().surface))
         .border_1()
-        .border_color(rgb(CONTROL_BORDER))
+        .border_color(rgb(palette().control_border))
         .rounded(px(POPOVER_RADIUS))
         .shadow_lg()
 }
@@ -43,8 +43,17 @@ impl PopoverMotion {
         self.visible
     }
 
+    pub(super) fn fade(&self, content: Div) -> Div {
+        content.opacity(self.progress)
+    }
+
     pub(super) fn apply(&self, content: impl IntoElement) -> Div {
         self.surface(content.into_any_element(), true)
+    }
+
+    /// Like `apply`, but shields the content from input while it fades out.
+    pub(super) fn apply_exiting(&self, content: impl IntoElement) -> Div {
+        self.surface(content.into_any_element(), false)
     }
 
     fn surface(&self, content: AnyElement, interactive: bool) -> Div {

@@ -5,6 +5,7 @@ mod app;
 mod backend;
 mod client_state;
 mod model;
+mod settings;
 mod theme;
 mod workspace_state;
 use app::*;
@@ -41,7 +42,7 @@ fn initial_review() -> anyhow::Result<Option<ReviewRequest>> {
             }
             "--working" => request.mode = Some("working".into()),
             other => anyhow::bail!(
-                "Unknown option: {other}. Use --repo <folder> [--base main] [--head branch] [--working]."
+                "Unknown option: {other}. Use --repo <repository> [--base main] [--head branch] [--working]."
             ),
         }
         i += 1;
@@ -64,7 +65,7 @@ fn initial_review() -> anyhow::Result<Option<ReviewRequest>> {
         request.commit_range.is_none() || request.mode.as_deref() != Some("working"),
         "Commit selections cannot include the working tree."
     );
-    anyhow::ensure!(!request.repo.is_empty(), "Pass --repo <folder>.");
+    anyhow::ensure!(!request.repo.is_empty(), "Pass --repo <repository>.");
     Ok(Some(request))
 }
 
@@ -77,7 +78,7 @@ fn main() -> anyhow::Result<()> {
             gpui_kit::init(cx);
             diff::init(cx);
             crate::theme::init(cx);
-            app::bind_shortcuts(cx);
+            app::init(cx);
             cx.on_action(|_: &Quit, cx| cx.quit());
             if let Ok(service) = &backend {
                 let service = service.clone();

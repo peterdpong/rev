@@ -1,0 +1,426 @@
+use super::controls::*;
+use super::popover::*;
+use super::*;
+use crate::settings::{DiffLayout, Settings, ThemePreference};
+use crate::theme::*;
+use gpui_kit::{
+    assets::IconName,
+    base::{Button as BaseButton, Dialog},
+    component::switch::Switch,
+};
+use std::rc::Rc;
+
+const SETTINGS_WIDTH: f32 = 560.;
+const SETTINGS_NAV_WIDTH: f32 = 150.;
+pub(super) const SETTINGS_ROW_HEIGHT: f32 = 44.;
+const SEGMENT_HEIGHT: f32 = HEADER_PILL_HEIGHT - 4.;
+const THEME_CARD_WIDTH: f32 = 116.;
+const THEME_PREVIEW_HEIGHT: f32 = 68.;
+const SETTINGS_BODY_MIN_HEIGHT: f32 = 150.;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum SettingsSection {
+    #[default]
+    General,
+    Appearance,
+    Connections,
+}
+
+impl Rev {
+    pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings_open = true;
+        self.settings_focus.focus(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.settings_open {
+            return;
+        }
+        self.settings_open = false;
+        self.focus.focus(window, cx);
+        cx.notify();
+    }
+
+    fn update_settings(
+        &mut self,
+        update: impl FnOnce(&mut Settings),
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        update(&mut self.settings);
+        let settings = self.settings.clone();
+        self.diff.update(cx, |diff, cx| {
+            diff.set_split(settings.diff_layout == DiffLayout::Split, cx);
+            diff.set_wrap(settings.wrap_lines, cx);
+        });
+        self.apply_theme(window, cx);
+        self.save_workspace();
+        cx.notify();
+    }
+
+    pub(super) fn apply_theme(&self, window: &Window, cx: &mut App) {
+        let system_is_light = matches!(
+            window.appearance(),
+            WindowAppearance::Light | WindowAppearance::VibrantLight
+        );
+        let light = self.settings.theme.is_light(system_is_light);
+        if light != (*palette() == LIGHT) {
+            crate::theme::apply(light, cx);
+        }
+    }
+
+    fn show_settings_section(
+        &mut self,
+        section: SettingsSection,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings_section = section;
+        if section == SettingsSection::Connections && self.connections.statuses.is_none() {
+            self.check_connections(window, cx);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn settings_button(&self, cx: &mut Context<Self>) -> BaseButton {
+        icon_button("open-settings", "Settings", IconName::Settings)
+            .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx)))
+    }
+
+    pub(super) fn settings_modal(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let motion = PopoverMotion::new("settings-motion", self.settings_open, window, cx);
+        if !motion.visible() {
+            return div().into_any_element();
+        }
+        let backdrop = motion.fade(div().absolute().inset_0().bg(rgba(0x00000080)));
+        let surface = popover_surface()
+            .id("settings")
+            .debug_selector(|| "settings-modal".into())
+            .w(px(SETTINGS_WIDTH))
+            .overflow_hidden()
+            .occlude()
+            .child(
+                row()
+                    .h(px(HEADER_HEIGHT))
+                    .flex_shrink_0()
+                    .pl(px(POPOVER_PADDING))
+                    .pr(px(UI_SPACING))
+                    .border_b_1()
+                    .border_color(rgb(palette().border))
+                    .child(
+                        div()
+                            .flex_1()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Settings"),
+                    )
+                    .child(
+                        icon_button("close-settings", "Close", IconName::Close).on_click(
+                            cx.listener(|this, _, window, cx| this.close_settings(window, cx)),
+                        ),
+                    ),
+            )
+            .child(
+                row()
+                    .min_h(px(SETTINGS_BODY_MIN_HEIGHT))
+                    .items_start()
+                    .gap_0()
+                    .child(
+                        column()
+                            .w(px(SETTINGS_NAV_WIDTH))
+                            .flex_shrink_0()
+                            .self_stretch()
+                            .p(px(UI_SPACING))
+                            .gap(px(2.))
+                            .bg(rgb(palette().panel))
+                            .border_r_1()
+                            .border_color(rgb(palette().border))
+                            .children(
+                                [
+                                    (SettingsSection::General, "General"),
+                                    (SettingsSection::Appearance, "Appearance"),
+                                    (SettingsSection::Connections, "Connections"),
+                                ]
+                                .into_iter()
+                                .map(|(section, label)| {
+                                    choice_button(
+                                        ("settings-section", section as usize),
+                                        self.settings_section == section,
+                                    )
+                                    .h(px(LIST_ROW_HEIGHT))
+                                    .child(label)
+                                    .on_click(cx.listener(
+                                        move |this, _, window, cx| {
+                                            this.show_settings_section(section, window, cx)
+                                        },
+                                    ))
+                                }),
+                            ),
+                    )
+                    .child(match self.settings_section {
+                        SettingsSection::General => self.general_settings(cx),
+                        SettingsSection::Appearance => self.appearance_settings(cx),
+                        SettingsSection::Connections => self.connection_settings(cx),
+                    }),
+            );
+
+        if !self.settings_open {
+            // Fading out: keep painting the modal, but outside the dialog so
+            // focus is already back on the app and nothing takes input.
+            let viewport = window.viewport_size();
+            return deferred(
+                anchored().position(point(px(0.), px(0.))).child(
+                    div()
+                        .id("settings-closing")
+                        .w(viewport.width)
+                        .h(viewport.height)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .occlude()
+                        .child(backdrop)
+                        .child(motion.apply_exiting(surface)),
+                ),
+            )
+            .into_any_element();
+        }
+
+        let this = cx.entity().downgrade();
+        Dialog::new(cx)
+            .focus_handle(self.settings_focus.clone())
+            .open(true)
+            .on_open_change(move |open, _, window, cx| {
+                if !open {
+                    _ = this.update(cx, |this, cx| this.close_settings(window, cx));
+                }
+            })
+            .backdrop(backdrop)
+            .popup(motion.apply(surface))
+            .into_any_element()
+    }
+
+    fn general_settings(&self, cx: &mut Context<Self>) -> Div {
+        let settings = &self.settings;
+        column()
+            .flex_1()
+            .min_w_0()
+            .px(px(POPOVER_PADDING))
+            .py(px(UI_SPACING))
+            .text_size(px(12.))
+            .child(section_heading("Diff viewer defaults"))
+            .child(setting_row(
+                "Diff layout",
+                segmented(
+                    "diff-layout",
+                    settings.diff_layout,
+                    [
+                        (DiffLayout::Unified, "Unified"),
+                        (DiffLayout::Split, "Split"),
+                    ],
+                    {
+                        let this = cx.entity().downgrade();
+                        move |layout, window, cx| {
+                            _ = this.update(cx, |this, cx| {
+                                this.update_settings(
+                                    |settings| settings.diff_layout = layout,
+                                    window,
+                                    cx,
+                                )
+                            });
+                        }
+                    },
+                ),
+            ))
+            .child(
+                setting_row(
+                    "Wrap long lines",
+                    Switch::new("wrap-lines")
+                        .checked(settings.wrap_lines)
+                        .accessibility_label("Wrap long lines")
+                        .on_change(cx.listener(|this, wrap: &bool, window, cx| {
+                            let wrap = *wrap;
+                            this.update_settings(|settings| settings.wrap_lines = wrap, window, cx)
+                        })),
+                )
+                .border_b_0(),
+            )
+    }
+
+    fn appearance_settings(&self, cx: &mut Context<Self>) -> Div {
+        column()
+            .flex_1()
+            .min_w_0()
+            .px(px(POPOVER_PADDING))
+            .py(px(UI_SPACING))
+            .text_size(px(12.))
+            .child(section_heading("Theme"))
+            .child(
+                row().pt(px(4.)).gap(px(8.)).children(
+                    [
+                        (ThemePreference::System, "System"),
+                        (ThemePreference::Dark, "Dark"),
+                        (ThemePreference::Light, "Light"),
+                    ]
+                    .into_iter()
+                    .map(|(theme, label)| {
+                        let selected = self.settings.theme == theme;
+                        BaseButton::new(("theme", theme as usize))
+                            .debug_selector(move || format!("theme-{label}"))
+                            .w(px(THEME_CARD_WIDTH))
+                            .flex_col()
+                            .items_start()
+                            .gap(px(6.))
+                            .p(px(4.))
+                            .rounded(px(POPOVER_RADIUS))
+                            .border_1()
+                            .border_color(rgb(if selected {
+                                palette().focus
+                            } else {
+                                palette().border
+                            }))
+                            .when(selected, |d| d.bg(rgb(palette().selected)))
+                            .when(!selected, |d| d.hover(|d| d.bg(rgb(palette().hover))))
+                            .focus_visible(|d| d.border_color(rgb(palette().focus)))
+                            .aria_selected(selected)
+                            .accessibility_label(format!("{label} theme"))
+                            .child(theme_preview(theme))
+                            .child(div().px(px(2.)).pb(px(2.)).child(label))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.update_settings(|settings| settings.theme = theme, window, cx)
+                            }))
+                    }),
+                ),
+            )
+    }
+}
+
+fn theme_preview(theme: ThemePreference) -> Div {
+    let preview = div()
+        .relative()
+        .w_full()
+        .h(px(THEME_PREVIEW_HEIGHT))
+        .rounded(px(POPOVER_RADIUS - 4.))
+        .overflow_hidden()
+        .border_1()
+        .border_color(rgb(palette().border));
+    match theme {
+        ThemePreference::Dark => preview.child(mock_window(&DARK)),
+        ThemePreference::Light => preview.child(mock_window(&LIGHT)),
+        ThemePreference::System => preview.child(mock_window(&LIGHT)).child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .w_1_2()
+                .h_full()
+                .overflow_hidden()
+                .child(div().w(px(THEME_CARD_WIDTH - 10.)).h_full().child(mock_window(&DARK))),
+        ),
+    }
+}
+
+fn mock_window(p: &Palette) -> Div {
+    let bar = |width: f32, color: u32| {
+        div()
+            .h(px(4.))
+            .w(px(width))
+            .rounded(px(2.))
+            .bg(rgb(color))
+    };
+    let pill = |width: f32| {
+        div()
+            .h(px(9.))
+            .w(px(width))
+            .rounded(px(3.))
+            .bg(rgb(p.surface))
+            .border_1()
+            .border_color(rgb(p.control_border))
+    };
+    row()
+        .size_full()
+        .items_start()
+        .gap_0()
+        .bg(rgb(p.bg))
+        .child(
+            div()
+                .w(px(20.))
+                .h_full()
+                .flex_shrink_0()
+                .bg(rgb(p.panel))
+                .border_r_1()
+                .border_color(rgb(p.border)),
+        )
+        .child(
+            column()
+                .flex_1()
+                .p(px(6.))
+                .gap(px(5.))
+                .child(row().gap(px(3.)).child(pill(18.)).child(pill(28.)))
+                .child(bar(54., p.diff_added_emphasis))
+                .child(bar(40., p.diff_deleted_emphasis))
+                .child(bar(48., p.selected_border)),
+        )
+}
+
+fn section_heading(label: &'static str) -> Div {
+    div()
+        .pt(px(UI_SPACING))
+        .pb(px(4.))
+        .text_size(px(11.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(palette().muted))
+        .child(label)
+}
+
+fn setting_row(label: &'static str, control: impl IntoElement) -> Div {
+    row()
+        .h(px(SETTINGS_ROW_HEIGHT))
+        .justify_between()
+        .border_b_1()
+        .border_color(rgb(palette().border))
+        .child(label)
+        .child(control)
+}
+
+fn segmented<T: Copy + PartialEq + 'static, const N: usize>(
+    id: &'static str,
+    value: T,
+    options: [(T, &'static str); N],
+    on_select: impl Fn(T, &mut Window, &mut App) + 'static,
+) -> Div {
+    let on_select = Rc::new(on_select);
+    row()
+        .debug_selector(move || id.into())
+        .p(px(1.))
+        .gap(px(2.))
+        .rounded(px(CONTROL_RADIUS))
+        .border_1()
+        .border_color(rgb(palette().control_border))
+        .bg(rgb(palette().panel))
+        .children(
+            options
+                .into_iter()
+                .enumerate()
+                .map(|(index, (option, label))| {
+                    let selected = option == value;
+                    let on_select = on_select.clone();
+                    BaseButton::new((id, index))
+                        .h(px(SEGMENT_HEIGHT))
+                        .px(px(10.))
+                        .rounded(px(CONTROL_RADIUS - 2.))
+                        .border_1()
+                        .border_color(rgba(0x00000000))
+                        .text_size(px(12.))
+                        .text_color(rgb(palette().muted))
+                        .when(selected, selected_surface)
+                        .when(!selected, |d| {
+                            d.hover(|d| d.bg(rgb(palette().hover)).text_color(rgb(palette().text)))
+                        })
+                        .focus_visible(|d| d.border_color(rgb(palette().focus)))
+                        .aria_selected(selected)
+                        .accessibility_label(label)
+                        .child(label)
+                        .on_click(move |_, window, cx| on_select(option, window, cx))
+                }),
+        )
+}

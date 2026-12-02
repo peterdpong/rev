@@ -1,16 +1,18 @@
+use super::tooltip::TooltipExt as _;
 use crate::theme::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use gpui_kit::{
     assets::IconName,
     base::{Button as BaseButton, motion},
-    component::{Icon, tooltip::Tooltip},
+    component::{Icon, Sizable as _, spinner::Spinner},
 };
 
 pub(super) const LIST_ROW_HEIGHT: f32 = 26.;
 pub(super) const HEADER_PILL_LINE_HEIGHT: f32 = 16.;
-pub(super) const ICON_BUTTON_SIZE: f32 = 24.;
-pub(super) const HEADER_PILL_HEIGHT: f32 = 26.;
+pub(super) const PILL_ICON_SIZE: f32 = 13.;
+const PILL_ICON_INSET: f32 = 4.;
+pub(super) const HEADER_PILL_HEIGHT: f32 = PILL_ICON_SIZE + PILL_ICON_INSET * 2. + 2.;
 // Include the shared outer inset above/below the pills and the bottom border.
 pub(super) const HEADER_HEIGHT: f32 = HEADER_PILL_HEIGHT + UI_SPACING * 2. + 1.;
 pub(super) const HEADER_PILL_PADDING: f32 = 10.;
@@ -36,7 +38,7 @@ impl RenderOnce for FolderIcon {
             .relative()
             .size(px(14.))
             .flex_shrink_0()
-            .text_color(rgb(MUTED))
+            .text_color(rgb(palette().muted))
             .child(
                 Icon::new(IconName::FolderClosed)
                     .absolute()
@@ -66,6 +68,64 @@ pub(super) fn row() -> Div {
     div().flex().items_center().gap_2()
 }
 
+pub(super) fn empty_state(content: impl IntoElement) -> Div {
+    column()
+        .size_full()
+        .items_center()
+        .justify_center()
+        .p(px(POPOVER_PADDING))
+        .text_size(px(12.))
+        .line_height(px(HEADER_PILL_LINE_HEIGHT))
+        .text_color(rgb(palette().muted))
+        .child(
+            div()
+                .debug_selector(|| "empty-state".into())
+                .flex()
+                .child(content),
+        )
+}
+
+pub(super) fn empty_state_action(label: impl IntoElement, button: impl IntoElement) -> Div {
+    column()
+        .size_full()
+        .items_center()
+        .p(px(POPOVER_PADDING))
+        .text_size(px(12.))
+        .line_height(px(HEADER_PILL_LINE_HEIGHT))
+        .text_color(rgb(palette().muted))
+        .child(
+            column()
+                .flex_1()
+                .justify_end()
+                .items_center()
+                .pb(px(16.))
+                .child(label),
+        )
+        .child(button)
+        .child(div().flex_1())
+}
+
+pub(super) fn list_empty_state(label: impl Into<SharedString>) -> Div {
+    div()
+        .py(px(4.))
+        .px(px(8.))
+        .text_size(px(12.))
+        .line_height(px(HEADER_PILL_LINE_HEIGHT))
+        .text_color(rgb(palette().muted))
+        .child(label.into())
+}
+
+pub(super) fn loading_spinner() -> Spinner {
+    Spinner::new()
+        .icon(Icon::new(IconName::LoaderCircle))
+        .color(rgb(palette().muted).into())
+        .with_size(px(16.))
+}
+
+pub(super) fn shortcut_hint(keys: &'static str) -> Div {
+    div().text_color(rgb(palette().muted)).child(keys)
+}
+
 pub(super) fn column() -> Div {
     div().flex().flex_col()
 }
@@ -76,40 +136,40 @@ pub(super) fn file_header_row() -> Div {
         .flex_shrink_0()
         .px(px(UI_SPACING))
         .gap(px(UI_SPACING))
-        .bg(rgb(SUBPANEL))
+        .bg(rgb(palette().subpanel))
         .border_b_1()
-        .border_color(rgb(BORDER))
+        .border_color(rgb(palette().border))
         .text_size(px(12.))
         .line_height(px(HEADER_PILL_LINE_HEIGHT))
 }
 
 pub(super) fn selected_surface<T: Styled>(element: T) -> T {
     element
-        .bg(rgb(SELECTED))
+        .bg(rgb(palette().selected))
         .border_1()
-        .border_color(rgb(SELECTED_BORDER))
-        .text_color(rgb(TEXT))
+        .border_color(rgb(palette().selected_border))
+        .text_color(rgb(palette().text))
         .shadow_sm()
 }
 
 pub(super) fn viewed_button(viewed: bool, disabled: bool) -> BaseButton {
-    BaseButton::new("viewed")
-        .h(px(CONTROL_HEIGHT))
-        .px(px(CONTROL_PADDING))
-        .gap(px(UI_SPACING))
+    pill(BaseButton::new("viewed"))
         .flex_shrink_0()
-        .rounded(px(CONTROL_RADIUS))
-        .border_1()
-        .border_color(rgb(CONTROL_BORDER))
-        .bg(rgb(SURFACE))
-        .text_color(rgb(TEXT))
-        .text_size(px(13.))
-        .font_weight(FontWeight::SEMIBOLD)
+        .border_color(rgb(palette().control_border))
+        .bg(rgb(palette().surface))
+        .text_color(rgb(palette().text))
         .when(viewed, selected_surface)
         .when(!disabled, |d| {
-            d.hover(move |d| d.bg(rgb(if viewed { SELECTED } else { HOVER })))
+            d.hover(move |d| {
+                let d = pill_hover(d);
+                if viewed {
+                    d.bg(rgb(palette().selected))
+                } else {
+                    d
+                }
+            })
         })
-        .focus_visible(|d| d.border_color(rgb(FOCUS)))
+        .focus_visible(|d| d.border_color(rgb(palette().focus)))
         .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
         .disabled(disabled)
         .role(accesskit::Role::CheckBox)
@@ -121,16 +181,16 @@ pub(super) fn viewed_button(viewed: bool, disabled: bool) -> BaseButton {
         .accessibility_label("Viewed")
         .child(
             div()
-                .size(px(14.))
+                .size(px(PILL_ICON_SIZE))
                 .flex_shrink_0()
                 .flex()
                 .items_center()
                 .justify_center()
                 .rounded(px(2.))
                 .border_1()
-                .border_color(rgb(MUTED))
+                .border_color(rgb(palette().muted))
                 .when(viewed, |d| {
-                    d.bg(rgb(0x737373)).border_color(rgb(FOCUS)).child(
+                    d.bg(rgb(0x737373)).border_color(rgb(palette().focus)).child(
                         Icon::new(IconName::Check)
                             .size(px(12.))
                             .text_color(rgb(0xffffff)),
@@ -144,45 +204,40 @@ pub(super) fn icon_actions() -> Div {
     row().gap(px(UI_SPACING)).flex_shrink_0()
 }
 
-pub(super) fn header_pill() -> Div {
-    row()
+fn pill<T: Styled>(element: T) -> T {
+    element
         .h(px(HEADER_PILL_HEIGHT))
         .min_w_0()
         .px(px(HEADER_PILL_PADDING))
         .gap(px(6.))
         .rounded(px(CONTROL_RADIUS))
-        .bg(rgb(SURFACE))
         .border_1()
-        .border_color(rgb(CONTROL_BORDER))
         .text_size(px(12.))
         .line_height(px(HEADER_PILL_LINE_HEIGHT))
 }
 
-fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>) -> BaseButton {
-    let label = label.into();
-    BaseButton::new(id)
-        .h(px(CONTROL_HEIGHT))
-        .px(px(CONTROL_PADDING))
-        .gap(px(UI_SPACING))
-        .flex_shrink_0()
-        .rounded(px(CONTROL_RADIUS))
-        .border_1()
-        .border_color(rgb(CONTROL_BORDER))
-        .bg(rgb(SURFACE))
-        .text_color(rgb(TEXT))
-        .text_size(px(12.))
-        .focus_visible(|d| d.border_color(rgb(FOCUS)))
-        .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
-        .accessibility_label(label.clone())
-        .child(label)
+fn pill_hover(style: StyleRefinement) -> StyleRefinement {
+    style
+        .bg(rgb(palette().hover))
+        .border_color(rgb(palette().selected_border))
 }
 
-pub(super) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> BaseButton {
-    button_base(id, label)
-        .bg(rgb(TEXT))
-        .text_color(rgb(BG))
-        .border_color(rgb(TEXT))
-        .hover(|d| d.bg(rgb(0xffffff)).border_color(rgb(0xffffff)))
+pub(super) fn pill_surface<T: InteractiveElement + Styled>(element: T) -> T {
+    pill(element)
+        .bg(rgb(palette().surface))
+        .border_color(rgb(palette().control_border))
+        .text_color(rgb(palette().text))
+        .hover(pill_hover)
+}
+
+pub(super) fn interactive_pill() -> Div {
+    pill_surface(row())
+}
+
+pub(super) fn static_pill() -> Div {
+    pill(row())
+        .border_color(rgb(palette().border))
+        .text_color(rgb(palette().text))
 }
 
 pub(super) fn choice_button(id: impl Into<ElementId>, selected: bool) -> BaseButton {
@@ -200,8 +255,8 @@ pub(super) fn choice_button(id: impl Into<ElementId>, selected: bool) -> BaseBut
         .border_1()
         .border_color(rgba(0x00000000))
         .when(selected, selected_surface)
-        .hover(move |d| d.bg(rgb(if selected { SELECTED } else { HOVER })))
-        .focus_visible(|d| d.border_color(rgb(FOCUS)))
+        .hover(move |d| d.bg(rgb(if selected { palette().selected } else { palette().hover })))
+        .focus_visible(|d| d.border_color(rgb(palette().focus)))
         .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
         .aria_selected(selected)
 }
@@ -213,22 +268,62 @@ pub(super) fn icon_button(
 ) -> BaseButton {
     let label = label.into();
     BaseButton::new(id)
-        .size(px(ICON_BUTTON_SIZE))
+        .size(px(HEADER_PILL_HEIGHT))
         .flex_shrink_0()
         .rounded(px(CONTROL_RADIUS))
         .border_1()
         .border_color(rgba(0x00000000))
-        .text_color(rgb(MUTED))
-        .hover(|d| d.bg(rgb(HOVER)).text_color(rgb(TEXT)))
-        .focus_visible(|d| d.border_color(rgb(FOCUS)))
+        .text_color(rgb(palette().muted))
+        .hover(|d| d.bg(rgb(palette().hover)).text_color(rgb(palette().text)))
+        .focus_visible(|d| d.border_color(rgb(palette().focus)))
         .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
-        .child(Icon::new(icon).size(px(14.)))
+        .child(Icon::new(icon).size(px(PILL_ICON_SIZE)))
         .accessibility_label(label.clone())
-        .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
+        .with_tooltip(label.clone())
 }
 
-pub(super) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> BaseButton {
-    button_base(id, label).hover(|d| d.bg(rgb(HOVER)))
+pub(super) fn pill_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    icon: Option<IconName>,
+) -> BaseButton {
+    let label = label.into();
+    pill_surface(BaseButton::new(id))
+        .flex_shrink_0()
+        .focus_visible(|d| d.border_color(rgb(palette().focus)))
+        .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
+        .accessibility_label(label.clone())
+        .when_some(icon, |d, icon| {
+            d.child(
+                Icon::new(icon)
+                    .size(px(PILL_ICON_SIZE))
+                    .flex_shrink_0()
+                    .text_color(rgb(palette().muted)),
+            )
+        })
+        .child(label)
+}
+
+pub(super) fn icon_pill_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    icon: IconName,
+) -> BaseButton {
+    let label = label.into();
+    pill(BaseButton::new(id))
+        .size(px(HEADER_PILL_HEIGHT))
+        .px_0()
+        .justify_center()
+        .flex_shrink_0()
+        .bg(rgb(palette().surface))
+        .border_color(rgb(palette().control_border))
+        .text_color(rgb(palette().muted))
+        .hover(|d| pill_hover(d).text_color(rgb(palette().text)))
+        .focus_visible(|d| d.border_color(rgb(palette().focus)))
+        .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
+        .child(Icon::new(icon).size(px(PILL_ICON_SIZE)))
+        .accessibility_label(label.clone())
+        .with_tooltip(label.clone())
 }
 
 const PILL_RESIZE: std::time::Duration = std::time::Duration::from_millis(180);
@@ -251,7 +346,7 @@ pub(super) fn sliding_pill_width(
         let run = TextRun {
             len: label.len(),
             font: font(".AppleSystemUIFont"),
-            color: rgb(TEXT).into(),
+            color: rgb(palette().text).into(),
             background_color: None,
             underline: None,
             strikethrough: None,
@@ -331,18 +426,24 @@ impl RenderOnce for CopyButton {
         let mut button = BaseButton::new(self.id)
             .debug_selector(move || selector.to_string())
             .flex_shrink_0()
-            .text_color(rgb(MUTED))
-            .hover(|d| d.bg(rgb(HOVER)).text_color(rgb(TEXT)))
-            .focus_visible(|d| d.border_color(rgb(FOCUS)))
+            .size(px(HEADER_PILL_HEIGHT))
+            .justify_center()
+            .rounded(px(CONTROL_RADIUS))
+            .border_1()
+            .border_color(rgb(palette().control_border))
+            .bg(rgb(palette().surface))
+            .text_color(rgb(palette().muted))
+            .hover(|d| pill_hover(d).text_color(rgb(palette().text)))
+            .focus_visible(|d| d.border_color(rgb(palette().focus)))
             .accessibility_label(label.clone())
-            .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
+            .with_tooltip(label.clone())
             .child(
                 Icon::new(if copied {
                     IconName::Check
                 } else {
                     IconName::Copy
                 })
-                .size(px(12.)),
+                .size(px(PILL_ICON_SIZE)),
             )
             .on_click(window.listener_for(&state, move |state, _, window, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));

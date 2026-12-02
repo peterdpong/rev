@@ -22,10 +22,7 @@ pub use state::{DiffEvent, DiffState};
 
 use std::{collections::HashMap, rc::Rc, sync::Arc};
 
-use crate::theme::{
-    CONTROL_RADIUS, DIFF_ADDED_BG, DIFF_ADDED_EMPHASIS, DIFF_DELETED_BG, DIFF_DELETED_EMPHASIS,
-    HOVER, MUTED, TEXT, UI_SPACING,
-};
+use crate::theme::{CONTROL_RADIUS, UI_SPACING, palette};
 
 use gpui::{
     AnyElement, App, Axis, ClickEvent, ClipboardItem, Context, ElementId, Entity, Focusable as _,
@@ -465,6 +462,8 @@ impl RenderOnce for Diff {
     }
 }
 
+pub(crate) const DIFF_END_PADDING: f32 = 48.;
+
 fn render_diff(
     props: Diff,
     state: &mut DiffState,
@@ -595,6 +594,9 @@ fn render_diff(
                             .id(("diff-file", row.file()))
                             .w_full()
                             .child(render_row(row, code.clone(), window, cx))
+                            .when(mode == DiffMode::Unified && ix + 1 == rows.len(), |row| {
+                                row.child(render_diff_end(cx))
+                            })
                             .into_any_element()
                     })
                     .when(soft_wrap, |list| list.w_full())
@@ -980,6 +982,17 @@ fn render_row(
     }
 }
 
+fn render_diff_end(cx: &App) -> AnyElement {
+    h_flex()
+        .w_full()
+        .h(px(DIFF_END_PADDING))
+        .justify_center()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground.opacity(0.7))
+        .child(t!("Diff.End").to_string())
+        .into_any_element()
+}
+
 fn render_hunk_separator(
     file: usize,
     hunk: usize,
@@ -1267,8 +1280,8 @@ fn render_file_header(
                         .size(px(24.))
                         .flex_shrink_0()
                         .rounded(px(CONTROL_RADIUS))
-                        .text_color(rgb(MUTED))
-                        .hover(|this| this.bg(rgb(HOVER)).text_color(rgb(TEXT)))
+                        .text_color(rgb(palette().muted))
+                        .hover(|this| this.bg(rgb(palette().hover)).text_color(rgb(palette().text)))
                         .child(
                             Icon::new(if collapsed {
                                 IconName::ChevronRight
@@ -1321,8 +1334,14 @@ fn file_annotations(
 /// Summarizes a file without source rows: binary, metadata-only or empty.
 fn render_notice(file: &DiffFile, cx: &App) -> AnyElement {
     if let Some(message) = file.notice() {
-        return div().w_full().px_3().py_3().text_sm()
-            .text_color(cx.theme().muted_foreground).child(message.clone()).into_any_element();
+        return div()
+            .w_full()
+            .px_3()
+            .py_2()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(message.clone())
+            .into_any_element();
     }
     let message = if !file.has_changes() {
         t!("Diff.NoChanges")
@@ -1346,7 +1365,7 @@ fn render_notice(file: &DiffFile, cx: &App) -> AnyElement {
                 .cloned()
                 .map(|line| div().child(line)),
         )
-        .child(div().text_sm().child(message.to_string()))
+        .child(div().child(message.to_string()))
         .into_any_element()
 }
 
@@ -1728,9 +1747,9 @@ fn code_line(
     let (line_background, inline_background) = if conflict_part.is_some() {
         (status.opacity(0.16), status.opacity(0.32))
     } else if side == DiffSide::Original {
-        (rgb(DIFF_DELETED_BG).into(), rgb(DIFF_DELETED_EMPHASIS).into())
+        (rgb(palette().diff_deleted_bg).into(), rgb(palette().diff_deleted_emphasis).into())
     } else {
-        (rgb(DIFF_ADDED_BG).into(), rgb(DIFF_ADDED_EMPHASIS).into())
+        (rgb(palette().diff_added_bg).into(), rgb(palette().diff_added_emphasis).into())
     };
     let selected = code.is_selected(file, side, ix)
         || (code.mode == DiffMode::Unified

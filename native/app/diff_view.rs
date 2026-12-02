@@ -7,8 +7,6 @@ use crate::{
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-const COPY_PATH_BUTTON_SIZE: f32 = 20.;
-
 pub(super) enum DiffViewEvent {
     ToggleViewed(String),
     VisibleFileChanged(String),
@@ -155,6 +153,20 @@ impl DiffView {
         self.state.read(cx).mode() == DiffMode::Split
     }
 
+    pub(super) fn set_split(&mut self, split: bool, cx: &mut Context<Self>) {
+        let mode = if split {
+            DiffMode::Split
+        } else {
+            DiffMode::Unified
+        };
+        self.state.update(cx, |state, cx| state.set_mode(mode, cx));
+    }
+
+    pub(super) fn set_wrap(&mut self, wrap: bool, cx: &mut Context<Self>) {
+        self.wrap = wrap;
+        cx.notify();
+    }
+
     pub(super) fn toggle_mode(&mut self, cx: &mut Context<Self>) {
         let mode = if self.is_split(cx) {
             DiffMode::Unified
@@ -197,17 +209,13 @@ impl DiffView {
                     .min_w_0()
                     .child(div().min_w_0().truncate().child(path.clone()))
                     .child(
-                        CopyButton::new(format!("copy-path-{path}"), path.clone(), "Copy file path")
-                            .size(px(COPY_PATH_BUTTON_SIZE))
-                            .rounded(px(CONTROL_RADIUS))
-                            .border_1()
-                            .border_color(rgba(0x00000000)),
+                        CopyButton::new(format!("copy-path-{path}"), path.clone(), "Copy file path"),
                     )
                     .child(
                         row()
                             .flex_shrink_0()
-                            .child(div().text_color(rgb(SUCCESS)).child(format!("+{added}")))
-                            .child(div().text_color(rgb(DANGER)).child(format!("−{removed}"))),
+                            .child(div().text_color(rgb(palette().success)).child(format!("+{added}")))
+                            .child(div().text_color(rgb(palette().danger)).child(format!("−{removed}"))),
                     ),
             )
             .child(
@@ -226,17 +234,9 @@ impl Render for DiffView {
         let state = self.state.clone();
         let header_owner = cx.weak_entity();
         let content = if self.status.loading && self.state.read(cx).files().is_empty() {
-            div()
-                .p_6()
-                .text_color(rgb(MUTED))
-                .child("Loading…")
-                .into_any_element()
+            empty_state(loading_spinner()).into_any_element()
         } else if self.status.path.is_none() {
-            div()
-                .p_6()
-                .text_color(rgb(MUTED))
-                .child("No changes")
-                .into_any_element()
+            empty_state("No changes").into_any_element()
         } else {
             Diff::new(&self.state)
                 .size_full()
@@ -294,6 +294,45 @@ mod tests {
     impl Render for ResizableHost {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div().w(px(self.width)).h(px(300.)).child(self.view.clone())
+        }
+    }
+
+    #[gpui::test]
+    fn loading_and_empty_states_sit_in_the_middle_of_the_diff(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::diff::init(cx);
+            crate::theme::init(cx);
+        });
+        let view = cx.new(DiffView::new);
+        let (_, cx) = cx.add_window_view(|_, _| Host { view: view.clone() });
+        let draw = |cx: &mut gpui_kit::VisualTestContext| {
+            cx.run_until_parked();
+            cx.update(|window, cx| {
+                window.refresh();
+                _ = window.draw(cx);
+            });
+        };
+
+        for loading in [true, false] {
+            cx.update(|_, cx| {
+                view.update(cx, |view, cx| {
+                    view.sync_status(
+                        DiffViewStatus {
+                            loading,
+                            ..Default::default()
+                        },
+                        cx,
+                    )
+                })
+            });
+            draw(cx);
+            let glyph = cx.debug_bounds("empty-state").unwrap();
+            assert_eq!(glyph.center().x, px(350.), "loading: {loading}");
+            assert!(
+                glyph.top() > px(75.) && glyph.bottom() < px(225.),
+                "loading: {loading}, glyph: {glyph:?}"
+            );
         }
     }
 
@@ -407,7 +446,7 @@ mod tests {
             copy.left() > heading.left() && copy.right() < heading.right(),
             "sit inside the file header: {heading:?}, {copy:?}"
         );
-        assert_eq!(copy.size.height, px(super::COPY_PATH_BUTTON_SIZE));
+        assert_eq!(copy.size.height, px(crate::app::controls::HEADER_PILL_HEIGHT));
         let labelled = cx.update(|window, _| window.find_by_label("Copy file path").bounds());
         assert_eq!(labelled, copy);
 
