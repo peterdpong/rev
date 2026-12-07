@@ -23,14 +23,14 @@ async function pullRequestPath(repo: string, head: string) {
   const dir = (
     await runGitText(repo, ['rev-parse', '--absolute-git-dir'])
   ).trim();
-  return path.join(dir, 'rev', `pr-${hash(head).slice(0, 24)}.json`);
+  return path.join(dir, 'sift', `pr-${hash(head).slice(0, 24)}.json`);
 }
 
 export async function readPullRequest(
   repo: string,
   head: string,
 ): Promise<PullRequest | undefined> {
-  if (!head.startsWith('refs/rev/')) {
+  if (!head.startsWith('refs/sift/')) {
     return;
   }
 
@@ -53,7 +53,7 @@ export async function lookupPullRequest(
     const root = await rootOf(request.repo);
     const head = request.head || 'HEAD';
 
-    if (head.startsWith('refs/rev/')) {
+    if (head.startsWith('refs/sift/')) {
       return await readPullRequest(root, head);
     }
 
@@ -224,8 +224,8 @@ export async function importPR(
   }
 
   const remote = `https://github.com/${match[1]}.git`;
-  // App-owned refs, e.g. refs/rev/owner/repo/42, keep imports separate from branches.
-  const namespace = `refs/rev/${match[1]}/${details.number}`;
+  // App-owned refs, e.g. refs/sift/owner/repo/42, keep imports separate from branches.
+  const namespace = `refs/sift/${match[1]}/${details.number}`;
 
   // Fetch exact PR refs into a private namespace.
   // Each refspec is +<remote ref>:<local ref>; + allows updates after force pushes.
@@ -279,7 +279,7 @@ export async function importPR(
     comparisonBaseRefName,
   };
 
-  // Cache PR details under .git/rev/, keyed by the head ref readPullRequest uses.
+  // Cache PR details under .git/sift/, keyed by the head ref readPullRequest uses.
   const file = await pullRequestPath(root, `${namespace}/head`);
   await mkdir(path.dirname(file), { recursive: true });
 
@@ -303,7 +303,7 @@ export async function importPR(
 export async function refreshPR(
   review: Review,
 ): Promise<ReviewRequest | undefined> {
-  const ref = /^refs\/rev\/([^/]+\/[^/]+)\/(\d+)\/head$/.exec(review.head);
+  const ref = /^refs\/sift\/([^/]+\/[^/]+)\/(\d+)\/head$/.exec(review.head);
   const url =
     review.pullRequest?.url ||
     (ref ? `https://github.com/${ref[1]}/pull/${ref[2]}` : undefined);

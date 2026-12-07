@@ -162,7 +162,7 @@ impl Review {
     pub fn branch_label(&self) -> String {
         let head = self.request.head.as_deref().unwrap_or("HEAD");
         if let Some(pr) = &self.pull_request
-            && head.starts_with("refs/rev/")
+            && head.starts_with("refs/sift/")
         {
             return pr.head_ref_name.clone();
         }
@@ -186,11 +186,11 @@ impl Review {
 
         if let Some(pr) = &self.pull_request
             && let Some(namespace) = head
-                .strip_prefix("refs/rev/")
+                .strip_prefix("refs/sift/")
                 .and_then(|head| head.strip_suffix("/head"))
         {
             // Keep explicit comparison bases, including stacked PR parents.
-            if base == format!("refs/rev/{namespace}/base") {
+            if base == format!("refs/sift/{namespace}/base") {
                 base = pr
                     .comparison_base_ref_name
                     .as_deref()
@@ -328,8 +328,8 @@ mod tests {
 
     fn imported_review() -> Review {
         serde_json::from_value(serde_json::json!({
-            "repo": "/repo", "base": "refs/rev/owner/repo/42/base",
-            "head": "refs/rev/owner/repo/42/head", "name": "repo", "key": "review",
+            "repo": "/repo", "base": "refs/sift/owner/repo/42/base",
+            "head": "refs/sift/owner/repo/42/head", "name": "repo", "key": "review",
             "branches": [], "files": [], "dirty": false, "branch": "main",
             "branchHeadSha": "abc", "scopeKey": "scope",
             "pullRequest": {

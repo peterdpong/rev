@@ -32,7 +32,7 @@ use diff_view::{DiffFileStatus, DiffView, DiffViewEvent, DiffViewStatus};
 use file_list::{FileList, FileListEvent};
 use branch_popover::BranchPopover;
 gpui_kit::actions!(
-    rev,
+    sift,
     [
         Quit,
         OpenProject,
@@ -58,22 +58,22 @@ gpui_kit::actions!(
 pub fn bind_shortcuts(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("cmd-o", OpenProject, Some("Rev")),
-        KeyBinding::new("cmd-r", Refresh, Some("Rev")),
-        KeyBinding::new("cmd-b", ToggleSidebar, Some("Rev")),
-        KeyBinding::new("alt-down", NextFile, Some("Rev")),
-        KeyBinding::new("alt-up", PreviousFile, Some("Rev")),
-        KeyBinding::new("cmd-shift-v", MarkViewed, Some("Rev")),
-        KeyBinding::new("cmd-k", ToggleCommandPalette, Some("Rev")),
-        KeyBinding::new("escape", ClosePopover, Some("RevPopover")),
-        KeyBinding::new("cmd-enter", Submit, Some("RevPopover")),
-        KeyBinding::new("escape", ClosePopover, Some("Rev")),
-        KeyBinding::new("cmd-enter", Submit, Some("RevPopover > Input")),
-        KeyBinding::new("escape", ClosePopover, Some("RevPopover > Input")),
+        KeyBinding::new("cmd-o", OpenProject, Some("Sift")),
+        KeyBinding::new("cmd-r", Refresh, Some("Sift")),
+        KeyBinding::new("cmd-b", ToggleSidebar, Some("Sift")),
+        KeyBinding::new("alt-down", NextFile, Some("Sift")),
+        KeyBinding::new("alt-up", PreviousFile, Some("Sift")),
+        KeyBinding::new("cmd-shift-v", MarkViewed, Some("Sift")),
+        KeyBinding::new("cmd-k", ToggleCommandPalette, Some("Sift")),
+        KeyBinding::new("escape", ClosePopover, Some("SiftPopover")),
+        KeyBinding::new("cmd-enter", Submit, Some("SiftPopover")),
+        KeyBinding::new("escape", ClosePopover, Some("Sift")),
+        KeyBinding::new("cmd-enter", Submit, Some("SiftPopover > Input")),
+        KeyBinding::new("escape", ClosePopover, Some("SiftPopover > Input")),
     ]);
 }
 
-pub struct Rev {
+pub struct Sift {
     backend: Option<Backend>,
     workspace: WorkspaceState,
     data_dir: PathBuf,
@@ -119,7 +119,7 @@ fn decode<T: DeserializeOwned>(value: Value) -> Result<T, String> {
     serde_json::from_value(value).map_err(|e| format!("Invalid local service response: {e}"))
 }
 
-impl Rev {
+impl Sift {
     pub fn new(
         backend: Result<Backend, String>,
         initial: Option<ReviewRequest>,
@@ -257,7 +257,7 @@ impl Rev {
         done: impl FnOnce(&mut Self, Reply, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let Some(backend) = self.backend.clone() else {
-            let error = "The local service is unavailable. Restart Rev.";
+            let error = "The local service is unavailable. Restart Sift.";
             if self.error.as_deref() != Some(error) {
                 self.error = Some(error.into());
                 cx.notify();
@@ -630,7 +630,7 @@ impl Rev {
 
 }
 
-impl Rev {
+impl Sift {
     fn diff_state(&self, cx: &App) -> Entity<DiffState> {
         self.diff.read(cx).state().clone()
     }

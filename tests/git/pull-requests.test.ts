@@ -24,15 +24,15 @@ import {
 import { readPullRequest } from '../../core/git/pull-requests';
 import { HostService } from '../../core/host';
 
-test('PR imports use the rev namespace and metadata without changing the checkout', async (t) => {
-  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'rev-pr-')));
+test('PR imports use the sift namespace and metadata without changing the checkout', async (t) => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'sift-pr-')));
   t.after(() => rm(root, { recursive: true, force: true }));
 
   const source = path.join(root, 'source');
   const repo = path.join(root, 'checkout');
   await mkdir(source);
   await runGitText(source, ['init', '-b', 'main']);
-  await runGitText(source, ['config', 'user.name', 'Rev Test']);
+  await runGitText(source, ['config', 'user.name', 'Sift Test']);
   await runGitText(source, ['config', 'user.email', 'test@example.invalid']);
 
   await writeFile(path.join(source, 'file.txt'), 'before\n');
@@ -52,7 +52,7 @@ test('PR imports use the rev namespace and metadata without changing the checkou
   await runGitText(repo, [
     'config',
     `url.${pathToFileURL(source).href}.insteadOf`,
-    'https://github.com/rev-test/widget.git',
+    'https://github.com/sift-test/widget.git',
   ]);
   await runGitText(repo, ['config', 'protocol.allow', 'never']);
   await runGitText(repo, ['config', 'protocol.file.allow', 'always']);
@@ -61,7 +61,7 @@ test('PR imports use the rev namespace and metadata without changing the checkou
     number: 42,
     title: 'Update file',
     body: 'A test pull request.',
-    url: 'https://github.com/rev-test/widget/pull/42',
+    url: 'https://github.com/sift-test/widget/pull/42',
     author: { login: 'reviewer' },
     state: 'OPEN',
     isDraft: false,
@@ -101,8 +101,8 @@ test('PR imports use the rev namespace and metadata without changing the checkou
 
     assert.deepEqual(request, {
       repo,
-      base: 'refs/rev/rev-test/widget/42/base',
-      head: 'refs/rev/rev-test/widget/42/head',
+      base: 'refs/sift/sift-test/widget/42/base',
+      head: 'refs/sift/sift-test/widget/42/head',
       mode: 'branch',
     });
 
@@ -112,15 +112,15 @@ test('PR imports use the rev namespace and metadata without changing the checkou
     assert.equal(review.headSha, head);
     assert.deepEqual(review.pullRequest, metadata);
     assert.deepEqual(await lookupPullRequest(request), metadata);
-    assert.ok(review.branches.includes('rev/rev-test/widget/42/head'));
-    assert.ok(review.branches.includes('rev/rev-test/widget/42/base'));
+    assert.ok(review.branches.includes('sift/sift-test/widget/42/head'));
+    assert.ok(review.branches.includes('sift/sift-test/widget/42/base'));
     assert.deepEqual(
       review.files.map((file) => file.path),
       ['file.txt'],
     );
   }
 
-  const metadataDir = path.join(repo, '.git', 'rev');
+  const metadataDir = path.join(repo, '.git', 'sift');
   const files = await readdir(metadataDir);
 
   assert.equal(files.length, 1);
@@ -165,7 +165,7 @@ test('PR imports use the rev namespace and metadata without changing the checkou
 
   assert.equal(await readPullRequest(repo, 'HEAD'), undefined);
   assert.equal(
-    await readPullRequest(repo, 'refs/rev/rev-test/widget/99/head'),
+    await readPullRequest(repo, 'refs/sift/sift-test/widget/99/head'),
     undefined,
   );
 
@@ -174,7 +174,7 @@ test('PR imports use the rev namespace and metadata without changing the checkou
 
 test('branch PR headers load independently and tolerate unavailable metadata', async (t) => {
   const root = await realpath(
-    await mkdtemp(path.join(tmpdir(), 'rev-pr-header-')),
+    await mkdtemp(path.join(tmpdir(), 'sift-pr-header-')),
   );
   t.after(() => rm(root, { recursive: true, force: true }));
   const repo = path.join(root, 'repo');
@@ -182,7 +182,7 @@ test('branch PR headers load independently and tolerate unavailable metadata', a
   await mkdir(repo);
   await mkdir(bin);
   await runGitText(repo, ['init', '-b', 'feature']);
-  await runGitText(repo, ['config', 'user.name', 'Rev Test']);
+  await runGitText(repo, ['config', 'user.name', 'Sift Test']);
   await runGitText(repo, ['config', 'user.email', 'test@example.invalid']);
   await runGitText(repo, ['commit', '--allow-empty', '-m', 'Initial']);
   const head = await resolveRef(repo, 'HEAD');
@@ -191,14 +191,14 @@ test('branch PR headers load independently and tolerate unavailable metadata', a
     'remote',
     'add',
     'origin',
-    'https://github.com/rev-test/widget.git',
+    'https://github.com/sift-test/widget.git',
   ]);
   await runGitText(repo, ['update-ref', 'refs/remotes/origin/feature', head]);
   const details = {
     number: 42,
     title: 'Improve the header',
     body: 'A detailed description.',
-    url: 'https://github.com/rev-test/widget/pull/42',
+    url: 'https://github.com/sift-test/widget/pull/42',
     author: { login: 'reviewer' },
     state: 'OPEN',
     isDraft: false,

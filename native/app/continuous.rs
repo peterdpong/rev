@@ -75,7 +75,7 @@ mod tests {
     }
 }
 
-impl Rev {
+impl Sift {
     pub(super) fn set_active_file(&mut self, path: String, cx: &mut Context<Self>) {
         if self.file.as_ref() == Some(&path) {
             return;

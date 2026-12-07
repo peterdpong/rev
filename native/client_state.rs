@@ -14,11 +14,11 @@ pub struct ClientState {
     pub workspace: WorkspaceState,
 }
 
-/// `REV_DATA_DIR`, or `~/.rev`.
+/// `SIFT_DATA_DIR`, or `~/.sift`.
 pub fn data_dir() -> PathBuf {
-    std::env::var_os("REV_DATA_DIR")
+    std::env::var_os("SIFT_DATA_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".rev"))
+        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".sift"))
 }
 
 impl ClientState {
@@ -76,7 +76,7 @@ mod tests {
     use crate::model::{CommitRange, Review, ReviewRequest};
 
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rev-client-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sift-client-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir
     }

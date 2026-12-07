@@ -269,9 +269,9 @@ fn current_tab<'a>(project: &'a mut Project, branch: &str, sha: &str) -> &'a mut
     tab
 }
 
-/// The PR number in a ref imported as `refs/rev/<owner>/<repo>/<number>/head`.
+/// The PR number in a ref imported as `refs/sift/<owner>/<repo>/<number>/head`.
 fn extract_pr_number(head: &str) -> Option<&str> {
-    let parts: Vec<_> = head.strip_prefix("refs/rev/")?.split('/').collect();
+    let parts: Vec<_> = head.strip_prefix("refs/sift/")?.split('/').collect();
     match parts.as_slice() {
         [owner, repo, number, "head"]
             if !owner.is_empty()
@@ -420,7 +420,7 @@ mod tests {
             &review("/a", "feature", "branch"),
             &open("/a", Some("feature")),
         );
-        let head = "refs/rev/owner/project/42/head";
+        let head = "refs/sift/owner/project/42/head";
         let pr = workspace.remember_review(&review("/a", head, "branch"), &open("/a", Some(head)));
         assert_eq!(workspace.active_tab().unwrap().label, "PR #42");
         assert_eq!(workspace.active_tab().unwrap().kind, TabKind::Pr);
@@ -444,8 +444,8 @@ mod tests {
 
     #[test]
     fn only_imported_pr_refs_get_pr_labels() {
-        assert_eq!(extract_pr_number("refs/rev/o/r/7/head"), Some("7"));
-        assert_eq!(extract_pr_number("refs/rev/o/r/x/head"), None);
+        assert_eq!(extract_pr_number("refs/sift/o/r/7/head"), Some("7"));
+        assert_eq!(extract_pr_number("refs/sift/o/r/x/head"), None);
         assert_eq!(extract_pr_number("refs/heads/7/head"), None);
     }
 

@@ -22,7 +22,7 @@ function reviewStateDir(repo: string) {
       const gitDir = (
         await git(repo, ['rev-parse', '--absolute-git-dir'])
       ).trim();
-      const dir = path.join(gitDir, 'rev');
+      const dir = path.join(gitDir, 'sift');
       await mkdir(dir, { recursive: true });
       return dir;
     })();

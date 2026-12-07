@@ -22,10 +22,10 @@ import {
 import { MAX_PATCH_BYTES } from '../../core/git/constants';
 
 async function fixture(t: TestContext) {
-  const repo = await mkdtemp(path.join(tmpdir(), 'rev-git-'));
+  const repo = await mkdtemp(path.join(tmpdir(), 'sift-git-'));
   t.after(() => rm(repo, { recursive: true, force: true }));
   await runGitText(repo, ['init', '-b', 'main']);
-  await runGitText(repo, ['config', 'user.name', 'Rev Test']);
+  await runGitText(repo, ['config', 'user.name', 'Sift Test']);
   await runGitText(repo, ['config', 'user.email', 'test@example.invalid']);
   await writeFile(path.join(repo, 'file.txt'), 'one\ntwo\nthree\n');
   await runGitText(repo, ['add', '.']);
@@ -95,7 +95,7 @@ test('working review includes tracked and untracked changes; unrelated paths are
 
 test('untracked symlinks never read outside the repository and large files are bounded', async (t) => {
   const repo = await fixture(t);
-  const outside = await mkdtemp(path.join(tmpdir(), 'rev-outside-'));
+  const outside = await mkdtemp(path.join(tmpdir(), 'sift-outside-'));
   t.after(() => rm(outside, { recursive: true, force: true }));
   await writeFile(path.join(outside, 'private.txt'), 'secret contents');
   await symlink(path.join(outside, 'private.txt'), path.join(repo, 'link.txt'));

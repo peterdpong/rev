@@ -95,7 +95,7 @@ fn main() -> anyhow::Result<()> {
             .detach();
             let options = WindowOptions {
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Rev".into()),
+                    title: Some("Sift".into()),
                     appears_transparent: true,
                     traffic_light_position: Some(point(px(12.), px(12.))),
                     ..Default::default()
@@ -109,9 +109,9 @@ fn main() -> anyhow::Result<()> {
                 ..gpui_kit::component::TitleBar::window_options()
             };
             gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| Rev::new(backend, initial, window, cx))
+                cx.new(|cx| Sift::new(backend, initial, window, cx))
             })
-            .expect("open Rev window");
+            .expect("open Sift window");
             cx.activate(true);
         });
     Ok(())

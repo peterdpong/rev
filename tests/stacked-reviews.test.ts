@@ -15,7 +15,7 @@ import { HostService } from '../core/host';
 import type { ReviewRequest } from '../core/types';
 
 async function fixture(t: TestContext) {
-  const root = await mkdtemp(path.join(tmpdir(), 'rev-stack-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'sift-stack-'));
   t.after(() => rm(root, { recursive: true, force: true }));
 
   const remote = path.join(root, 'remote'),

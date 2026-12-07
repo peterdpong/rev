@@ -18,7 +18,7 @@ type Pending = Arc<Mutex<HashMap<u64, mpsc::Sender<Reply>>>>;
 /// Locate supporting files, including the compiled TypeScript host (`host.mjs`).
 pub fn resource_dir() -> PathBuf {
     // An explicit override takes priority over bundled and development resources.
-    if let Some(path) = std::env::var_os("REV_RESOURCES") {
+    if let Some(path) = std::env::var_os("SIFT_RESOURCES") {
         return path.into();
     }
 
@@ -44,7 +44,7 @@ pub fn resource_dir() -> PathBuf {
 }
 
 pub fn node_binary() -> PathBuf {
-    if let Some(path) = std::env::var_os("REV_NODE_BINARY") {
+    if let Some(path) = std::env::var_os("SIFT_NODE_BINARY") {
         return path.into();
     }
 
@@ -108,14 +108,14 @@ impl Backend {
         let script = resource_dir().join("host.mjs");
         if !script.is_file() {
             return Err(format!(
-                "Could not find the local service at {}. Run npm run build:host in the Rev project, then restart Rev. If REV_RESOURCES is set, check that folder.",
+                "Could not find the local service at {}. Run npm run build:host in the Sift project, then restart Sift. If SIFT_RESOURCES is set, check that folder.",
                 script.display()
             ));
         }
 
         let mut child = Command::new(node_binary()).arg(script).env("PATH", host_path())
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit())
-            .spawn().map_err(|e| format!("Could not start the local service: {e}. Install Node 22+ or set REV_NODE_BINARY."))?;
+            .spawn().map_err(|e| format!("Could not start the local service: {e}. Install Node 22+ or set SIFT_NODE_BINARY."))?;
         let input = child.stdin.take().unwrap();
         let output = child.stdout.take().unwrap();
         let pending: Pending = Arc::default();
@@ -145,7 +145,7 @@ impl Backend {
 
             // The response pipe is gone; clear pending requests and notify callers.
             for (_, sender) in inbox.lock().unwrap().drain() {
-                let _ = sender.send(Err("The local service stopped. Restart Rev.".into()));
+                let _ = sender.send(Err("The local service stopped. Restart Sift.".into()));
             }
 
             // Wait for the process to exit and collect its exit status.

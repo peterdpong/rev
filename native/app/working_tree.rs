@@ -1,7 +1,7 @@
 use super::*;
 use std::time::Duration;
 
-impl Rev {
+impl Sift {
     pub(super) fn start_working_tree_updates(&mut self, window: &Window, cx: &mut Context<Self>) {
         self._working_tree_poll = Some(cx.spawn_in(window, async move |this, cx| {
             loop {

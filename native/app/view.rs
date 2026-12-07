@@ -49,7 +49,7 @@ fn sidebar_row(id: impl Into<ElementId>, selected: bool) -> Stateful<Div> {
         .hover(move |d| if selected { d } else { d.bg(rgb(HOVER)) })
 }
 
-impl Rev {
+impl Sift {
     fn render_branch_popover(
         &self,
         repo: &str,
@@ -276,7 +276,7 @@ impl Rev {
 
 }
 
-impl Render for Rev {
+impl Render for Sift {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.file_list.update(cx, |list, cx| {
             list.sync_status(self.file.as_deref(), &self.state.viewed, self.loading, cx)
@@ -351,7 +351,7 @@ impl Render for Rev {
         };
 
         column()
-            .id("rev")
+            .id("sift")
             .relative()
             .size_full()
             .bg(rgb(BG))
@@ -359,7 +359,7 @@ impl Render for Rev {
             .text_size(px(13.))
             .font_family(".AppleSystemUIFont")
             .track_focus(&self.focus)
-            .key_context("Rev")
+            .key_context("Sift")
             .on_action(
                 cx.listener(|this, _: &ToggleSidebar, window, cx| this.toggle_sidebar(window, cx)),
             )
@@ -476,7 +476,7 @@ impl Render for Rev {
 
 #[cfg(test)]
 mod tests {
-    use super::Rev;
+    use super::Sift;
     use crate::app::controls::MOTION_DURATION;
     use crate::app::{FileList, DiffView};
     use crate::{
@@ -489,11 +489,11 @@ mod tests {
     };
 
     struct FileListHost {
-        view: Entity<Rev>,
+        view: Entity<Sift>,
     }
 
     struct HeaderHost {
-        view: Entity<Rev>,
+        view: Entity<Sift>,
     }
 
     impl Render for HeaderHost {
@@ -513,7 +513,7 @@ mod tests {
     }
 
     // Keep UI tests independent of the user's persisted workspace and backend.
-    fn fixture(window: &mut Window, cx: &mut Context<Rev>) -> Rev {
+    fn fixture(window: &mut Window, cx: &mut Context<Sift>) -> Sift {
         let files: Vec<_> = (0..20_000)
             .map(|index| File {
                 path: format!("file{index:05}.rs"),
@@ -525,8 +525,8 @@ mod tests {
         let file_list = cx.new(|cx| FileList::new(window, cx));
         file_list.update(cx, |list, cx| list.set_review("", &files, window, cx));
         let diff = cx.new(DiffView::new);
-        let subscriptions = Rev::subscribe_to_views(&file_list, &diff, window, cx);
-        Rev {
+        let subscriptions = Sift::subscribe_to_views(&file_list, &diff, window, cx);
+        Sift {
             sidebar_collapsed: false,
             sidebar_focus: cx.focus_handle(),
             backend: None,
@@ -829,8 +829,8 @@ mod tests {
             crate::theme::init(cx);
         });
         let data_dir =
-            std::env::temp_dir().join(format!("rev-pending-patch-{}", std::process::id()));
-        let (view, cx) = cx.add_window_view(|window, cx| Rev {
+            std::env::temp_dir().join(format!("sift-pending-patch-{}", std::process::id()));
+        let (view, cx) = cx.add_window_view(|window, cx| Sift {
             data_dir: data_dir.clone(),
             ..fixture(window, cx)
         });

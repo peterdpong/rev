@@ -8,7 +8,7 @@ import { runGitText as git } from '../core/git';
 
 async function fixture(t: TestContext) {
   const repo = await realpath(
-    await mkdtemp(path.join(tmpdir(), 'rev-working-')),
+    await mkdtemp(path.join(tmpdir(), 'sift-working-')),
   );
   t.after(() => rm(repo, { recursive: true, force: true }));
   await git(repo, ['init', '-b', 'main']);
