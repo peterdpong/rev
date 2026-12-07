@@ -218,7 +218,7 @@ fn pull_request_skeleton(width: Option<Pixels>) -> impl IntoElement {
         )
 }
 
-impl Rev {
+impl Sift {
     fn sidebar_toggle(&self, cx: &mut Context<Self>) -> BaseButton {
         icon_button(
             "toggle-sidebar",

@@ -55,7 +55,7 @@ use sticky::StickyHeader;
 // Private: bindings serve the focused code body only.
 mod actions {
     gpui::actions!(
-        rev_diff,
+        sift_diff,
         [
             ScrollUp,
             ScrollDown,
@@ -78,18 +78,18 @@ pub(crate) fn init(cx: &mut App) {
         ("ctrl-c", "ctrl-a")
     };
     cx.bind_keys([
-        KeyBinding::new("up", ScrollUp, Some("RevDiff")),
-        KeyBinding::new("down", ScrollDown, Some("RevDiff")),
-        KeyBinding::new("left", ScrollLeft, Some("RevDiff")),
-        KeyBinding::new("right", ScrollRight, Some("RevDiff")),
-        KeyBinding::new("pageup", PageUp, Some("RevDiff")),
-        KeyBinding::new("pagedown", PageDown, Some("RevDiff")),
-        KeyBinding::new("home", First, Some("RevDiff")),
-        KeyBinding::new("end", Last, Some("RevDiff")),
-        KeyBinding::new("shift-up", ExtendUp, Some("RevDiff")),
-        KeyBinding::new("shift-down", ExtendDown, Some("RevDiff")),
-        KeyBinding::new(copy, Copy, Some("RevDiff")),
-        KeyBinding::new(select_all, SelectAll, Some("RevDiff")),
+        KeyBinding::new("up", ScrollUp, Some("SiftDiff")),
+        KeyBinding::new("down", ScrollDown, Some("SiftDiff")),
+        KeyBinding::new("left", ScrollLeft, Some("SiftDiff")),
+        KeyBinding::new("right", ScrollRight, Some("SiftDiff")),
+        KeyBinding::new("pageup", PageUp, Some("SiftDiff")),
+        KeyBinding::new("pagedown", PageDown, Some("SiftDiff")),
+        KeyBinding::new("home", First, Some("SiftDiff")),
+        KeyBinding::new("end", Last, Some("SiftDiff")),
+        KeyBinding::new("shift-up", ExtendUp, Some("SiftDiff")),
+        KeyBinding::new("shift-down", ExtendDown, Some("SiftDiff")),
+        KeyBinding::new(copy, Copy, Some("SiftDiff")),
+        KeyBinding::new(select_all, SelectAll, Some("SiftDiff")),
     ]);
 }
 
@@ -768,7 +768,7 @@ fn render_diff(
         }))
         .test_support()
         .track_focus(&state.focus_handle(cx))
-        .key_context("RevDiff")
+        .key_context("SiftDiff")
         .role(gpui::accesskit::Role::Document)
         .aria_label(label);
     v_flex()

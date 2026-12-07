@@ -19,7 +19,7 @@ test('the host requires an explicit local repository folder', async (t) => {
       /Pass a repository folder/,
     );
   }
-  const folder = await mkdtemp(path.join(tmpdir(), 'rev-not-a-repo-'));
+  const folder = await mkdtemp(path.join(tmpdir(), 'sift-not-a-repo-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   await assert.rejects(
     host.call('review', { repo: folder }),
@@ -31,10 +31,10 @@ test(
   'private host handles concurrent request IDs, errors, and parent shutdown',
   { timeout: 15000 },
   async (t) => {
-    const repo = await mkdtemp(path.join(tmpdir(), 'rev-host-'));
+    const repo = await mkdtemp(path.join(tmpdir(), 'sift-host-'));
     t.after(() => rm(repo, { recursive: true, force: true }));
     await runGitText(repo, ['init', '-b', 'main']);
-    await runGitText(repo, ['config', 'user.name', 'Rev Test']);
+    await runGitText(repo, ['config', 'user.name', 'Sift Test']);
     await runGitText(repo, ['config', 'user.email', 'test@example.invalid']);
     await writeFile(path.join(repo, 'file.txt'), 'before\n');
     await runGitText(repo, ['add', '.']);

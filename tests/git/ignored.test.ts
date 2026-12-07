@@ -11,7 +11,7 @@ import {
 } from '../../core/git';
 
 async function fixture(t: TestContext) {
-  const repo = await mkdtemp(path.join(tmpdir(), 'rev-ignored-test-'));
+  const repo = await mkdtemp(path.join(tmpdir(), 'sift-ignored-test-'));
   t.after(() => rm(repo, { recursive: true, force: true }));
   await runGitText(repo, ['init', '-b', 'main']);
   await runGitText(repo, ['config', 'user.name', 'Test']);

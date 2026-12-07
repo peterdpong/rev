@@ -8,7 +8,7 @@ import { readReviewState, updateReviewState } from '../core/review-state';
 import type { ReviewRequest } from '../core/types';
 
 async function fixture(t: any) {
-  const repo = await mkdtemp(path.join(tmpdir(), 'rev-test-'));
+  const repo = await mkdtemp(path.join(tmpdir(), 'sift-test-'));
   t.after(() => rm(repo, { recursive: true, force: true }));
 
   await git(repo, ['init', '-b', 'main']);
@@ -94,7 +94,7 @@ test('a corrupt state file is moved aside instead of failing every update', asyn
   const gitDir = (
     await git(review.repo, ['rev-parse', '--absolute-git-dir'])
   ).trim();
-  const dir = path.join(gitDir, 'rev');
+  const dir = path.join(gitDir, 'sift');
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, `${review.scopeKey}.json`), '{ not json');
 

@@ -8,7 +8,7 @@ import type { ReviewRequest } from '../core/types';
 import { HostService } from '../core/host';
 
 async function fixture(t: TestContext) {
-  const repo = await mkdtemp(path.join(tmpdir(), 'rev-commits-'));
+  const repo = await mkdtemp(path.join(tmpdir(), 'sift-commits-'));
   t.after(() => rm(repo, { recursive: true, force: true }));
   await git(repo, ['init', '-b', 'main']);
   await git(repo, ['config', 'user.name', 'Review Test']);
@@ -99,7 +99,7 @@ test('the branch picker can load only local branches from the requested repo', a
   await git(f.repo, ['branch', 'origin/local-feature']);
   await git(f.repo, ['tag', 'feature']); // Ambiguous short ref names must still display cleanly.
   await git(f.repo, ['update-ref', 'refs/remotes/origin/remote-only', f.after]);
-  await git(f.repo, ['update-ref', 'refs/rev/owner/repo/42/head', f.after]);
+  await git(f.repo, ['update-ref', 'refs/sift/owner/repo/42/head', f.after]);
   await git(other.repo, ['branch', 'only-in-other-repo']);
   assert.deepEqual(
     await service.call('branches', { repo: f.repo, localOnly: true }),

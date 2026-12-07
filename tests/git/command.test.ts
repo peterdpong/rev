@@ -29,7 +29,7 @@ test('a missing folder is not reported as a missing git', async () => {
 });
 
 test('oversized output is reported as too-large even when stderr has text', async (t) => {
-  const repo = await mkdtemp(path.join(tmpdir(), 'rev-command-'));
+  const repo = await mkdtemp(path.join(tmpdir(), 'sift-command-'));
   t.after(() => rm(repo, { recursive: true, force: true }));
   await runGitText(repo, ['init', '-b', 'main']);
   await writeFile(path.join(repo, 'big.txt'), 'x'.repeat(10_000));
@@ -40,7 +40,7 @@ test('oversized output is reported as too-large even when stderr has text', asyn
 });
 
 test('a non-folder repo path is rejected clearly', async (t) => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'rev-command-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'sift-command-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await writeFile(path.join(dir, 'file'), '');
   await assert.rejects(

@@ -92,7 +92,7 @@ fn short_sha(sha: &str) -> &str {
     sha.get(..7).unwrap_or(sha)
 }
 
-impl Rev {
+impl Sift {
     pub(super) fn open_commit_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(review) = self.review.as_ref() else {
             return;
@@ -241,7 +241,7 @@ fn commit_selection_mark(selected: bool) -> Div {
     })
 }
 
-impl Rev {
+impl Sift {
     /// The header pill showing which commits are in the diff; it opens the commit dropdown.
     pub(super) fn commit_picker_pill(
         &self,

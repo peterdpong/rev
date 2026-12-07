@@ -162,7 +162,7 @@ function remoteOf(remotes: string[], shortRef: string) {
 
 /** Where branches fetched from a URL that is not a configured remote are kept. */
 const privateBasePrefix = (source: string) =>
-  `refs/rev/bases/${hash(source).slice(0, 16)}/`;
+  `refs/sift/bases/${hash(source).slice(0, 16)}/`;
 
 type ResolvedRef = { ref: string; sha: string };
 
@@ -406,9 +406,9 @@ export async function stackBase(
   return nearest;
 }
 
-/** The GitHub remote of an imported PR head (refs/rev/<owner>/<repo>/<n>/head). */
+/** The GitHub remote of an imported PR head (refs/sift/<owner>/<repo>/<n>/head). */
 export function prRemoteOf(head: string) {
-  const match = /^refs\/rev\/([^/]+\/[^/]+)\/\d+\/head$/.exec(head);
+  const match = /^refs\/sift\/([^/]+\/[^/]+)\/\d+\/head$/.exec(head);
   return match ? `https://github.com/${match[1]}.git` : undefined;
 }
 

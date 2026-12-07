@@ -8,7 +8,7 @@ import { readReviewState, updateReviewState } from '../core/review-state';
 import type { ReviewRequest } from '../core/types';
 
 async function fixture(t: any) {
-  const repo = await mkdtemp(path.join(tmpdir(), 'rev-test-'));
+  const repo = await mkdtemp(path.join(tmpdir(), 'sift-test-'));
   t.after(() => rm(repo, { recursive: true, force: true }));
 
   await git(repo, ['init', '-b', 'main']);

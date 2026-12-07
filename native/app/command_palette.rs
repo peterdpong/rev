@@ -59,7 +59,7 @@ fn palette_item(
     })
 }
 
-impl Rev {
+impl Sift {
     pub(super) fn toggle_command_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.command_palette_open {
             self.close_command_palette(window, cx);
@@ -338,7 +338,7 @@ impl Rev {
                 IconName::PanelLeft,
                 Box::new(ToggleSidebar),
             ))
-            .item(item("Quit Rev", IconName::Power, Box::new(Quit)))
+            .item(item("Quit Sift", IconName::Power, Box::new(Quit)))
     }
 }
 

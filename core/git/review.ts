@@ -154,7 +154,7 @@ async function refNames(repo: string) {
     '--format=%(if)%(symref)%(then)%(else)%(refname:short)%(end)',
     'refs/heads',
     'refs/remotes',
-    'refs/rev', // Include PR refs imported by Rev.
+    'refs/sift', // Include PR refs imported by Sift.
   ]);
   return out.split('\n').filter(Boolean);
 }

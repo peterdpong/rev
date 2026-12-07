@@ -1,6 +1,6 @@
 use super::controls::*;
 use super::popover::*;
-use super::{ClosePopover, Rev, Submit, decode};
+use super::{ClosePopover, Sift, Submit, decode};
 use crate::{model::ReviewRequest, theme::*};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
@@ -73,7 +73,7 @@ impl BranchForm {
     }
 }
 
-impl Rev {
+impl Sift {
     pub(super) fn close_branch_popover(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let closing = self.branch_popover.is_open();
         if let Some(form) = self.branch_popover.form.take().filter(|form| form.ready) {
@@ -129,7 +129,7 @@ impl Rev {
             branches_error: self
                 .backend
                 .is_none()
-                .then(|| "The local service is unavailable. Restart Rev.".into()),
+                .then(|| "The local service is unavailable. Restart Sift.".into()),
             ready: false,
         };
         let serial = form.serial;
@@ -442,7 +442,7 @@ impl Rev {
             .debug_selector(|| "review-popover".into())
             .when(interactive, |d| {
                 d.track_focus(&self.branch_popover.focus)
-                    .key_context("RevPopover")
+                    .key_context("SiftPopover")
                     .on_action(cx.listener(|this, _: &ClosePopover, window, cx| {
                         this.close_branch_popover(window, cx)
                     }))

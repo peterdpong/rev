@@ -15,7 +15,7 @@ import {
 import type { ReviewRequest } from '../../core/git';
 
 async function fixture(t: TestContext) {
-  const repo = await mkdtemp(path.join(tmpdir(), 'rev-commits-'));
+  const repo = await mkdtemp(path.join(tmpdir(), 'sift-commits-'));
   t.after(() => rm(repo, { recursive: true, force: true }));
 
   await runGitText(repo, ['init', '-b', 'main']);
@@ -140,7 +140,7 @@ test('root and empty commits are valid comparisons', async (t) => {
 
 test('a shallow boundary is not mistaken for a root commit', async (t) => {
   const f = await fixture(t);
-  const shallow = await mkdtemp(path.join(tmpdir(), 'rev-shallow-'));
+  const shallow = await mkdtemp(path.join(tmpdir(), 'sift-shallow-'));
   t.after(() => rm(shallow, { recursive: true, force: true }));
 
   await runGitText(f.repo, [
