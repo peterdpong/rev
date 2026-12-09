@@ -1,15 +1,19 @@
-use super::*;
-use super::branch_popover::BranchForm;
-use super::controls::*;
-use super::popover::*;
-use crate::theme::*;
+use crate::branches::popover::BranchForm;
+use crate::diff_view::{DiffFileStatus, DiffViewStatus};
+use crate::sift::*;
+use crate::ui::controls::*;
+use crate::ui::popover::*;
+use crate::ui::theme::*;
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use serde_json::json;
 use gpui_kit::{
     assets::IconName,
     base::{Button as BaseButton, Popover, motion},
     component::Icon,
 };
 
-pub(super) const SIDEBAR_WIDTH: f32 = 225.;
+pub(crate) const SIDEBAR_WIDTH: f32 = 225.;
 
 fn sidebar_item(
     id: impl Into<ElementId>,
@@ -516,9 +520,10 @@ impl Render for Sift {
 
 #[cfg(test)]
 mod tests {
-    use super::Sift;
-    use crate::app::controls::MOTION_DURATION;
-    use crate::app::{FileList, DiffView};
+    use crate::diff_view::DiffView;
+    use crate::file_list::FileList;
+    use crate::sift::Sift;
+    use crate::ui::controls::MOTION_DURATION;
     use crate::{
         model::{File, FilePatch, Review, ReviewState},
         workspace_state::WorkspaceState,
@@ -593,7 +598,7 @@ mod tests {
             pull_request_loading: false,
             revalidate_pull_request: false,
             focus: cx.focus_handle(),
-            branch_popover: super::BranchPopover::new(cx),
+            branch_popover: crate::branches::popover::BranchPopover::new(cx),
             command_palette: None,
             command_palette_open: false,
             folder_picker_open: false,
@@ -628,8 +633,8 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
-            crate::app::bind_shortcuts(cx);
+            crate::ui::theme::init(cx);
+            crate::sift::bind_shortcuts(cx);
         });
         let tab = |id: &str, kind, label: &str| ReviewTab {
             id: id.into(),
@@ -717,8 +722,8 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
-            crate::app::bind_shortcuts(cx);
+            crate::ui::theme::init(cx);
+            crate::sift::bind_shortcuts(cx);
         });
         let (view, cx) = cx.add_window_view(|window, cx| {
             let mut app = fixture(window, cx);
@@ -776,7 +781,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (view, cx) = cx.add_window_view(|window, cx| {
             let mut app = fixture(window, cx);
@@ -829,7 +834,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (view, cx) = cx.add_window_view(fixture);
         cx.update(|window, cx| {
@@ -854,7 +859,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (view, cx) = cx.add_window_view(fixture);
         cx.update(|window, cx| {
@@ -895,7 +900,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let data_dir =
             std::env::temp_dir().join(format!("sift-pending-patch-{}", std::process::id()));
@@ -1036,7 +1041,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (_, cx) = cx.add_window_view(|window, cx| {
             let mut app = fixture(window, cx);
@@ -1049,7 +1054,7 @@ mod tests {
         let base = cx.debug_bounds("branch-base").unwrap();
         let head = cx.debug_bounds("branch-head").unwrap();
         let copy = cx.debug_bounds("copy-branch").unwrap();
-        let height = px(crate::app::controls::HEADER_PILL_HEIGHT);
+        let height = px(crate::ui::controls::HEADER_PILL_HEIGHT);
         assert_eq!((base.size.height, head.size.height), (height, height));
         assert_eq!(base.top(), head.top(), "keep both pills on one line");
         assert!(base.right() < head.left(), "base before head");
@@ -1057,12 +1062,12 @@ mod tests {
         let counts = cx.debug_bounds("diff-line-counts").unwrap();
         assert_eq!(
             base.left() - header.left(),
-            px(crate::theme::UI_SPACING),
+            px(crate::ui::theme::UI_SPACING),
             "start the base pill at the header's inset, like the boxes around it"
         );
         assert_eq!(
             counts.top() - base.bottom(),
-            px(crate::theme::UI_SPACING),
+            px(crate::ui::theme::UI_SPACING),
             "space the counts below the pills"
         );
         assert_eq!(
@@ -1087,7 +1092,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
             // Check final geometry without depending on animation wall time.
             cx.set_reduce_motion(true);
         });
@@ -1136,7 +1141,7 @@ mod tests {
         draw(cx);
         let settled = cx.debug_bounds("pr-description-content").unwrap();
         let link = cx.debug_bounds("open-pr-browser").unwrap();
-        let inset = px(crate::app::header::PR_CARD_LINK_INSET);
+        let inset = px(crate::header::PR_CARD_LINK_INSET);
         assert_eq!(
             (link.top() - settled.top(), settled.right() - link.right()),
             (inset, inset),
@@ -1145,8 +1150,8 @@ mod tests {
         let title = cx.debug_bounds("pr-card-title").unwrap();
         let meta = cx.debug_bounds("pr-card-meta").unwrap();
         let description = cx.debug_bounds("pr-card-description").unwrap();
-        let line = px(crate::app::header::PR_CARD_LINE_HEIGHT);
-        let gap = px(crate::app::header::PR_CARD_GAP);
+        let line = px(crate::header::PR_CARD_LINE_HEIGHT);
+        let gap = px(crate::header::PR_CARD_GAP);
         assert_eq!((title.size.height, meta.size.height), (line, line));
         assert_eq!(meta.top() - title.bottom(), gap, "title to meta");
         assert_eq!(
@@ -1161,7 +1166,7 @@ mod tests {
         );
         assert_eq!(settled.left(), pill.left(), "align with the title pill");
         assert!(
-            (settled.top() - pill.bottom() - px(crate::app::header::PR_DESCRIPTION_GAP)).abs() <= px(1.),
+            (settled.top() - pill.bottom() - px(crate::header::PR_DESCRIPTION_GAP)).abs() <= px(1.),
             "leave the pill gap, allowing for pixel rounding: {pill:?}, {settled:?}"
         );
 
@@ -1206,7 +1211,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|window, cx| HeaderHost {
             view: cx.new(|cx| {
@@ -1280,7 +1285,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|window, cx| HeaderHost {
             view: cx.new(|cx| {
@@ -1321,7 +1326,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|window, cx| HeaderHost {
             view: cx.new(|cx| {
@@ -1409,7 +1414,7 @@ mod tests {
                     .child(
                         super::interactive_pill()
                             .w(px(200.))
-                            .child(crate::app::header::PrDescription {
+                            .child(crate::header::PrDescription {
                                 id: "animated-pr-description".into(),
                                 pull_request: crate::model::PullRequest {
                                     number: 14,
@@ -1423,7 +1428,7 @@ mod tests {
         }
         cx.update(|cx| {
             gpui_kit::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (_, cx) = cx.add_window_view(|_, _| Host);
         draw(cx);
@@ -1482,7 +1487,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let data_dir = std::env::temp_dir().join(format!("sift-settings-{}", std::process::id()));
         let (view, cx) = cx.add_window_view(|window, cx| Sift {

@@ -1,13 +1,13 @@
-use super::controls::*;
-use crate::theme::*;
+use crate::ui::controls::*;
+use crate::ui::theme::*;
 use gpui_kit::base::{Popover, Popup, motion};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-pub(super) const POPOVER_RADIUS: f32 = 8.;
+pub(crate) const POPOVER_RADIUS: f32 = 8.;
 const POPOVER_RISE: f32 = 6.;
 
-pub(super) fn popover_surface() -> Div {
+pub(crate) fn popover_surface() -> Div {
     column()
         .bg(rgb(palette().surface))
         .border_1()
@@ -17,13 +17,13 @@ pub(super) fn popover_surface() -> Div {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct PopoverMotion {
+pub(crate) struct PopoverMotion {
     progress: f32,
     visible: bool,
 }
 
 impl PopoverMotion {
-    pub(super) fn new(
+    pub(crate) fn new(
         id: impl Into<SharedString>,
         open: bool,
         window: &mut Window,
@@ -39,20 +39,20 @@ impl PopoverMotion {
         }
     }
 
-    pub(super) fn visible(&self) -> bool {
+    pub(crate) fn visible(&self) -> bool {
         self.visible
     }
 
-    pub(super) fn fade(&self, content: Div) -> Div {
+    pub(crate) fn fade(&self, content: Div) -> Div {
         content.opacity(self.progress)
     }
 
-    pub(super) fn apply(&self, content: impl IntoElement) -> Div {
+    pub(crate) fn apply(&self, content: impl IntoElement) -> Div {
         self.surface(content.into_any_element(), true)
     }
 
     /// Like `apply`, but shields the content from input while it fades out.
-    pub(super) fn apply_exiting(&self, content: impl IntoElement) -> Div {
+    pub(crate) fn apply_exiting(&self, content: impl IntoElement) -> Div {
         self.surface(content.into_any_element(), false)
     }
 
@@ -74,14 +74,14 @@ impl PopoverMotion {
     }
 }
 
-pub(super) struct AnimatedPopover {
+pub(crate) struct AnimatedPopover {
     id: SharedString,
     open: bool,
     motion: PopoverMotion,
 }
 
 impl AnimatedPopover {
-    pub(super) fn new(
+    pub(crate) fn new(
         id: impl Into<SharedString>,
         open: bool,
         window: &mut Window,
@@ -93,15 +93,15 @@ impl AnimatedPopover {
         Self { id, open, motion }
     }
 
-    pub(super) fn visible(&self) -> bool {
+    pub(crate) fn visible(&self) -> bool {
         self.motion.visible()
     }
 
-    pub(super) fn open(&self) -> bool {
+    pub(crate) fn open(&self) -> bool {
         self.open
     }
 
-    pub(super) fn render(self, popover: Popover, content: Option<impl IntoElement>) -> AnyElement {
+    pub(crate) fn render(self, popover: Popover, content: Option<impl IntoElement>) -> AnyElement {
         let Self { id, open, motion } = self;
         let content = content
             .filter(|_| motion.visible())
