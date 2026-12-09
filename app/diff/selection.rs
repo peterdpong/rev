@@ -288,13 +288,6 @@ impl CodeText {
     }
 }
 
-impl IntoElement for CodeText {
-    type Element = Self;
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
 impl Element for CodeText {
     type RequestLayoutState = ();
     type PrepaintState = ();
@@ -480,12 +473,6 @@ impl SelectionLayer {
     }
 }
 
-impl IntoElement for SelectionLayer {
-    type Element = Self;
-    fn into_element(self) -> Self {
-        self
-    }
-}
 impl Element for SelectionLayer {
     type RequestLayoutState = ();
     type PrepaintState = Hitbox;
