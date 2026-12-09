@@ -1,6 +1,6 @@
 use crate::model::*;
 use crate::sift::*;
-use gpui_kit::*;
+use gpui::*;
 use serde_json::json;
 use std::time::Duration;
 

@@ -4,8 +4,8 @@ use crate::{
     ui::theme::*,
 };
 use std::collections::HashMap;
-use gpui_kit::prelude::*;
-use gpui_kit::*;
+use gpui::prelude::*;
+use gpui::*;
 
 pub(crate) enum DiffViewEvent {
     ToggleViewed(String),
@@ -270,7 +270,7 @@ impl Render for DiffView {
 mod tests {
     use super::{DiffView, DiffViewStatus};
     use crate::diff::{DiffFile, DiffLineRange, DiffSide};
-    use gpui_kit::{
+    use gpui::{
         AppContext, Context, Entity, IntoElement, Render, TestAppContext, Window, div, prelude::*,
         px,
     };
@@ -300,13 +300,13 @@ mod tests {
     #[gpui::test]
     fn loading_and_empty_states_sit_in_the_middle_of_the_diff(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
         let view = cx.new(DiffView::new);
         let (_, cx) = cx.add_window_view(|_, _| Host { view: view.clone() });
-        let draw = |cx: &mut gpui_kit::VisualTestContext| {
+        let draw = |cx: &mut gpui::VisualTestContext| {
             cx.run_until_parked();
             cx.update(|window, cx| {
                 window.refresh();
@@ -339,7 +339,7 @@ mod tests {
     #[gpui::test]
     fn file_header_controls_follow_a_resize_in_the_same_frame(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -353,7 +353,7 @@ mod tests {
                 view
             }),
         });
-        let draw = |cx: &mut gpui_kit::VisualTestContext| {
+        let draw = |cx: &mut gpui::VisualTestContext| {
             cx.run_until_parked();
             cx.update(|window, cx| {
                 window.refresh();
@@ -416,10 +416,10 @@ mod tests {
 
     #[gpui::test]
     fn file_header_copies_its_path(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestQueryExt;
+        use crate::ui::test::TestQueryExt;
 
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -432,7 +432,7 @@ mod tests {
                 view
             }),
         });
-        let draw = |cx: &mut gpui_kit::VisualTestContext| {
+        let draw = |cx: &mut gpui::VisualTestContext| {
             cx.run_until_parked();
             cx.update(|window, cx| {
                 window.refresh();
@@ -466,10 +466,10 @@ mod tests {
 
     #[gpui::test]
     fn selections_redraw_the_diff_and_viewed_clicks_emit_an_action(cx: &mut TestAppContext) {
-        use gpui_kit::test::TestQueryExt;
+        use crate::ui::test::TestQueryExt;
 
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });

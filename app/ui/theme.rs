@@ -1,5 +1,5 @@
+use gpui::{App, SharedString, rgb, rgba};
 use gpui_kit::component::{Theme, ThemeMode};
-use gpui_kit::{App, rgb, rgba};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Shared outer inset and gap for app controls.
@@ -97,6 +97,12 @@ pub fn palette() -> &'static Palette {
     } else {
         &DARK
     }
+}
+
+/// The monospace font family of the active theme.
+pub fn mono_font_family(cx: &App) -> SharedString {
+    use gpui_kit::component::ActiveTheme as _;
+    cx.theme().mono_font_family.clone()
 }
 
 pub fn init(cx: &mut App) {

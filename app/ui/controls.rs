@@ -1,12 +1,13 @@
+use crate::ui::icon::{Icon, IconName};
 use crate::ui::theme::*;
 use crate::ui::tooltip::TooltipExt as _;
-use gpui_kit::prelude::*;
-use gpui_kit::*;
-use gpui_kit::{
-    assets::IconName,
-    base::{Button as BaseButton, motion},
-    component::{Icon, Sizable as _, spinner::Spinner},
-};
+use gpui::prelude::*;
+use gpui::*;
+use gpui_kit::component::{Sizable as _, spinner::Spinner};
+
+/// gpui_kit's unstyled, accessible button, toggle switch, and value transitions.
+pub(crate) use gpui_kit::base::{Button as BaseButton, motion};
+pub(crate) use gpui_kit::component::switch::Switch;
 
 pub(crate) const LIST_ROW_HEIGHT: f32 = 26.;
 pub(crate) const HEADER_PILL_LINE_HEIGHT: f32 = 16.;

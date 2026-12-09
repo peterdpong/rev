@@ -2,16 +2,12 @@ use crate::branches::popover::BranchForm;
 use crate::diff_view::{DiffFileStatus, DiffViewStatus};
 use crate::sift::*;
 use crate::ui::controls::*;
+use crate::ui::icon::{Icon, IconName};
 use crate::ui::popover::*;
 use crate::ui::theme::*;
-use gpui_kit::prelude::*;
-use gpui_kit::*;
+use gpui::prelude::*;
+use gpui::*;
 use serde_json::json;
-use gpui_kit::{
-    assets::IconName,
-    base::{Button as BaseButton, Popover, motion},
-    component::Icon,
-};
 
 pub(crate) const SIDEBAR_WIDTH: f32 = 225.;
 
@@ -528,7 +524,7 @@ mod tests {
         model::{File, FilePatch, Review, ReviewState},
         workspace_state::WorkspaceState,
     };
-    use gpui_kit::{
+    use gpui::{
         Context, Entity, IntoElement, Render, TestAppContext, VisualTestContext,
         Window, div, prelude::*, px,
     };
@@ -631,7 +627,7 @@ mod tests {
         use crate::workspace_state::{Project, ReviewTab, TabKind};
 
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
             crate::sift::bind_shortcuts(cx);
@@ -713,14 +709,14 @@ mod tests {
 
         cx.simulate_keystrokes("cmd-k");
         assert!(open(cx));
-        cx.simulate_click(gpui_kit::point(px(5.), px(5.)), Default::default());
+        cx.simulate_click(gpui::point(px(5.), px(5.)), Default::default());
         assert!(!open(cx), "clicking outside closes it");
     }
 
     #[gpui::test]
     fn welcome_screen_opens_and_can_choose_a_repository(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
             crate::sift::bind_shortcuts(cx);
@@ -779,7 +775,7 @@ mod tests {
     #[gpui::test]
     fn plus_button_toggles_an_animated_branch_popover(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -811,7 +807,7 @@ mod tests {
         assert!(popover.top() >= plus.bottom());
         assert!(cx.update(|window, cx| view.read(cx).branch_popover.focus.is_focused(window)));
 
-        cx.simulate_click(gpui_kit::point(px(900.), px(500.)), Default::default());
+        cx.simulate_click(gpui::point(px(900.), px(500.)), Default::default());
         draw(cx);
         assert!(cx.update(|_, cx| !view.read(cx).branch_popover.is_open()));
         assert!(cx.debug_bounds("review-popover").is_some());
@@ -832,7 +828,7 @@ mod tests {
     #[gpui::test]
     fn closing_keeps_only_a_shown_popover_for_its_exit(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -857,7 +853,7 @@ mod tests {
     #[gpui::test]
     fn reopening_branch_dialog_starts_with_empty_inputs(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -898,7 +894,7 @@ mod tests {
         use serde_json::json;
 
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -945,7 +941,7 @@ mod tests {
     #[gpui::test]
     fn unchanged_working_tree_polls_do_not_notify_the_view(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
         });
         let (host, cx) = cx.add_window_view(|window, cx| FileListHost {
@@ -995,7 +991,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
         });
         let (host, cx) = cx.add_window_view(|window, cx| FileListHost {
@@ -1039,7 +1035,7 @@ mod tests {
     #[gpui::test]
     fn diff_header_shows_branch_pills_and_copies_the_head(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -1090,7 +1086,7 @@ mod tests {
     #[gpui::test]
     fn pr_description_opens_only_over_title_text(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
             // Check final geometry without depending on animation wall time.
@@ -1126,8 +1122,8 @@ mod tests {
             "title pill should hug its text"
         );
         for position in [
-            gpui_kit::point((pill.right() + actions.left()) / 2., pill.center().y),
-            gpui_kit::point(pill.left() + px(3.), pill.center().y),
+            gpui::point((pill.right() + actions.left()) / 2., pill.center().y),
+            gpui::point(pill.left() + px(3.), pill.center().y),
             actions.center(),
         ] {
             cx.simulate_mouse_move(position, None, Default::default());
@@ -1178,7 +1174,7 @@ mod tests {
         assert!(cx.debug_bounds("pr-description-content").is_some());
 
         cx.simulate_mouse_move(
-            gpui_kit::point(px(950.), px(350.)),
+            gpui::point(px(950.), px(350.)),
             None,
             Default::default(),
         );
@@ -1209,7 +1205,7 @@ mod tests {
     #[gpui::test]
     fn pull_request_title_is_cached_across_commit_selections(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -1283,7 +1279,7 @@ mod tests {
     #[gpui::test]
     fn title_pill_slides_between_loading_and_loaded_widths(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -1324,7 +1320,7 @@ mod tests {
     #[gpui::test]
     fn commit_pill_opens_a_dropdown_beside_the_title(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -1395,7 +1391,7 @@ mod tests {
         assert!(cx.debug_bounds("commit-menu").is_some());
 
         // Clicking elsewhere dismisses an open menu.
-        cx.simulate_click(gpui_kit::point(px(950.), px(350.)), Default::default());
+        cx.simulate_click(gpui::point(px(950.), px(350.)), Default::default());
         draw(cx);
         assert!(!cx.update(|_, cx| view.read(cx).commit_picker.open));
         cx.executor().advance_clock(MOTION_DURATION);
@@ -1427,14 +1423,14 @@ mod tests {
             }
         }
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::ui::theme::init(cx);
         });
         let (_, cx) = cx.add_window_view(|_, _| Host);
         draw(cx);
         assert!(cx.debug_bounds("pr-description-content").is_none());
         let title = cx.debug_bounds("pr-title-text").unwrap();
-        let outside = gpui_kit::point(px(700.), px(400.));
+        let outside = gpui::point(px(700.), px(400.));
         cx.simulate_mouse_move(title.center(), None, Default::default());
         draw(cx);
         cx.executor().advance_clock(MOTION_DURATION);
@@ -1485,7 +1481,7 @@ mod tests {
     #[gpui::test]
     fn settings_change_the_diff_layout_and_are_saved(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            gpui_kit::init(cx);
+            crate::ui::init(cx);
             crate::diff::init(cx);
             crate::ui::theme::init(cx);
         });
@@ -1502,7 +1498,7 @@ mod tests {
 
         let layout = cx.debug_bounds("diff-layout").unwrap();
         cx.simulate_click(
-            gpui_kit::point(layout.right() - px(12.), layout.center().y),
+            gpui::point(layout.right() - px(12.), layout.center().y),
             Default::default(),
         );
         draw(cx);
