@@ -1,5 +1,6 @@
 use super::controls::*;
 use super::popover::*;
+use super::tooltip::TooltipExt as _;
 use super::{OpenProject, Sift, decode};
 use crate::model::{
     LocalBranchItem, LocalQueue, PullRequestQueue, PullRequestQueueItem, PullRequestQueueRole,
@@ -18,9 +19,11 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub(super) const SIDEBAR_WIDTH: f32 = 252.;
+const QUEUE_ROW_STRIDE: f32 = LIST_ROW_HEIGHT + 2.;
 const HOVER_CARD_WIDTH: f32 = 340.;
 const HOVER_OPEN_DELAY: Duration = Duration::from_millis(220);
 const HOVER_CLOSE_DELAY: Duration = Duration::from_millis(140);
@@ -37,8 +40,11 @@ pub(super) struct ReviewQueueState {
     pub(super) branches_collapsed: bool,
     pub(super) custom_collapsed: bool,
     pub(super) filter_input: Entity<InputState>,
+    pub(super) scroll: UniformListScrollHandle,
     pub(super) repo_switcher_open: bool,
     pub(super) repo_switcher_focus: FocusHandle,
+    #[cfg(test)]
+    pub(super) rows_rendered: std::cell::RefCell<usize>,
 }
 
 impl ReviewQueueState {
@@ -47,7 +53,10 @@ impl ReviewQueueState {
             cx.new(|cx| InputState::new(window, cx).placeholder("Filter PRs & branches…"));
         let subscription = cx.subscribe_in(&filter_input, window, |this, _, event, window, cx| {
             match event {
-                InputEvent::Change => cx.notify(),
+                InputEvent::Change => {
+                    this.queue.scroll.scroll_to_item(0, ScrollStrategy::Top);
+                    cx.notify();
+                }
                 InputEvent::PressEnter { .. } => {
                     this.focus.focus(window, cx);
                 }
@@ -66,8 +75,11 @@ impl ReviewQueueState {
             branches_collapsed: false,
             custom_collapsed: false,
             filter_input,
+            scroll: UniformListScrollHandle::default(),
             repo_switcher_open: false,
             repo_switcher_focus: cx.focus_handle(),
+            #[cfg(test)]
+            rows_rendered: Default::default(),
         };
         (state, subscription)
     }
@@ -75,6 +87,41 @@ impl ReviewQueueState {
     pub(super) fn filter_query(&self, cx: &App) -> String {
         self.filter_input.read(cx).value().trim().to_string()
     }
+}
+
+#[derive(Clone, Copy)]
+enum QueueSection {
+    PullRequests,
+    LocalBranches,
+    Custom,
+}
+
+enum QueueEntry {
+    WorkingTreeHeader,
+    WorkingTree {
+        item: WorkingTreeQueueItem,
+        request: ReviewRequest,
+        file: Option<String>,
+        has_local: bool,
+        default_base: Option<String>,
+        tip_branch: Option<LocalBranchItem>,
+    },
+    SectionHeader {
+        section: QueueSection,
+        count: Option<usize>,
+        prs_loading: bool,
+    },
+    StatusMessage(SharedString),
+    PullRequest {
+        pr: PullRequestQueueItem,
+    },
+    LocalBranch {
+        index: usize,
+        branch: LocalBranchItem,
+        default_base: String,
+        linked_pr: Option<PullRequestQueueItem>,
+    },
+    CustomTab(ReviewTab),
 }
 
 pub(super) fn matches_filter(query: &str, fields: &[&str]) -> bool {
@@ -933,6 +980,7 @@ impl Sift {
         self.queue
             .filter_input
             .update(cx, |input, cx| input.set_value("", window, cx));
+        self.queue.scroll = UniformListScrollHandle::default();
         let (request, file) = self
             .workspace
             .project_preferred_tab(&repo)
@@ -1092,22 +1140,6 @@ impl Sift {
                 let remove_repo = repo.clone();
                 let is_active = active_repo == repo;
                 let hover_group = SharedString::from(format!("switcher-repo-{repo}"));
-                let branch_subtitle = self
-                    .queue
-                    .local
-                    .get(&repo)
-                    .map(|q| q.working_tree.branch.clone())
-                    .or_else(|| {
-                        project
-                            .tabs
-                            .iter()
-                            .find(|tab| tab.kind == TabKind::Current)
-                            .and_then(|tab| {
-                                tab.label
-                                    .strip_prefix("Working tree · ")
-                                    .map(str::to_owned)
-                            })
-                    });
 
                 list = list.child(
                     row()
@@ -1115,7 +1147,7 @@ impl Sift {
                         .group(hover_group.clone())
                         .w_full()
                         .min_w_0()
-                        .h(px(36.))
+                        .h(px(LIST_ROW_HEIGHT))
                         .gap(px(UI_SPACING))
                         .pr(px(UI_SPACING))
                         .rounded(px(CONTROL_RADIUS))
@@ -1140,27 +1172,13 @@ impl Sift {
                                         .text_color(rgb(p.muted)),
                                 )
                                 .child(
-                                    column()
+                                    div()
                                         .flex_1()
                                         .min_w_0()
-                                        .gap_0()
-                                        .line_height(px(14.))
-                                        .child(
-                                            div()
-                                                .truncate()
-                                                .font_weight(FontWeight::MEDIUM)
-                                                .text_size(px(12.))
-                                                .child(project.name.clone()),
-                                        )
-                                        .when_some(branch_subtitle, |d, branch| {
-                                            d.child(
-                                                div()
-                                                    .truncate()
-                                                    .text_size(px(10.))
-                                                    .text_color(rgb(p.muted))
-                                                    .child(branch),
-                                            )
-                                        }),
+                                        .truncate()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_size(px(12.))
+                                        .child(project.name.clone()),
                                 )
                                 .when(is_active, |d| {
                                     d.child(
@@ -1180,6 +1198,7 @@ impl Sift {
                                 format!("Remove {} from sidebar", project.name),
                                 IconName::Close,
                             )
+                            .size(px(20.))
                             .invisible()
                             .group_hover(hover_group, |d| d.visible())
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -1201,15 +1220,6 @@ impl Sift {
                 .w(px(SIDEBAR_WIDTH - UI_SPACING * 2.))
                 .p(px(UI_SPACING))
                 .gap(px(UI_SPACING))
-                .child(
-                    div()
-                        .px(px(6.))
-                        .pt(px(2.))
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgb(p.muted))
-                        .child("Repositories"),
-                )
                 .child(
                     div()
                         .id("repo-switcher-list")
@@ -1319,7 +1329,8 @@ impl Sift {
         row()
             .w_full()
             .min_w_0()
-            .h(px(24.))
+            .h(px(LIST_ROW_HEIGHT))
+            .pt(px(2.))
             .gap(px(2.))
             .pr(px(2.))
             .child(
@@ -1364,6 +1375,564 @@ impl Sift {
             .when_some(trailing, |d, el| d.child(el))
     }
 
+    fn queue_entries(&self, project: &Project, query: &str) -> Vec<QueueEntry> {
+        let repo = &project.repo;
+        let local = self.queue.local.get(repo);
+        let local_loading = self.queue.local_loading.contains(repo);
+        let prs = self.queue.pull_requests.get(repo);
+        let prs_loading = self.queue.pull_requests_loading.contains(repo);
+
+        let mut entries = Vec::new();
+
+        // 1. Working tree section.
+        let current_tab = project.tabs.iter().find(|t| t.kind == TabKind::Current);
+        let working_item = local
+            .map(|q| q.working_tree.clone())
+            .unwrap_or_else(|| {
+                let branch = current_tab
+                    .and_then(|t| t.label.strip_prefix("Working tree · "))
+                    .unwrap_or("Working tree")
+                    .to_string();
+                WorkingTreeQueueItem {
+                    branch,
+                    sha: current_tab
+                        .and_then(|t| t.head_sha.clone())
+                        .unwrap_or_default(),
+                    ..Default::default()
+                }
+            });
+        if matches_filter(query, &["working tree", &working_item.branch]) {
+            entries.push(QueueEntry::WorkingTreeHeader);
+            entries.push(QueueEntry::WorkingTree {
+                item: working_item,
+                request: current_tab
+                    .map(|t| t.request.clone())
+                    .unwrap_or_else(|| ReviewRequest::working_tree(repo.clone())),
+                file: current_tab.and_then(|t| t.file.clone()),
+                has_local: local.is_some(),
+                default_base: local.map(|q| q.default_base.clone()),
+                tip_branch: local.and_then(|q| q.branches.iter().find(|b| b.current).cloned()),
+            });
+        }
+
+        // 2. Pull requests section (authored by me + review requested).
+        let pr_items: Vec<PullRequestQueueItem> = prs
+            .map(|queue| {
+                queue
+                    .items
+                    .iter()
+                    .filter(|pr| {
+                        let number_tag = format!("#{}", pr.number);
+                        let role_text = match pr.role {
+                            PullRequestQueueRole::Authored => "mine authored",
+                            PullRequestQueueRole::ReviewRequested => "review requested",
+                            PullRequestQueueRole::Both => "mine review requested",
+                        };
+                        matches_filter(
+                            query,
+                            &[
+                                &pr.title,
+                                &number_tag,
+                                &pr.author,
+                                &pr.head_ref_name,
+                                &pr.base_ref_name,
+                                role_text,
+                                if pr.is_draft { "draft" } else { "open" },
+                            ],
+                        )
+                    })
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        entries.push(QueueEntry::SectionHeader {
+            section: QueueSection::PullRequests,
+            count: prs.map(|_| pr_items.len()),
+            prs_loading,
+        });
+        if !self.queue.prs_collapsed {
+            if prs_loading && prs.is_none() {
+                entries.push(QueueEntry::StatusMessage("Loading pull requests…".into()));
+            } else if let Some(reason) = prs
+                .and_then(|queue| queue.unavailable_reason.as_ref())
+                .filter(|_| pr_items.is_empty())
+            {
+                entries.push(QueueEntry::StatusMessage(reason.clone().into()));
+            } else if pr_items.is_empty() {
+                entries.push(QueueEntry::StatusMessage(
+                    if query.is_empty() {
+                        "No open PRs in your queue."
+                    } else {
+                        "No matching pull requests."
+                    }
+                    .into(),
+                ));
+            } else {
+                for pr in pr_items {
+                    entries.push(QueueEntry::PullRequest { pr });
+                }
+            }
+        }
+
+        // 3. Local branches section.
+        let default_base = local
+            .map(|q| q.default_base.clone())
+            .unwrap_or_else(|| "main".into());
+        let branch_items: Vec<LocalBranchItem> = local
+            .map(|queue| {
+                visible_local_branches(queue)
+                    .into_iter()
+                    .filter(|branch| {
+                        matches_filter(query, &[&branch.name, &branch.subject, &branch.author])
+                    })
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        entries.push(QueueEntry::SectionHeader {
+            section: QueueSection::LocalBranches,
+            count: local.map(|_| branch_items.len()),
+            prs_loading: false,
+        });
+        if !self.queue.branches_collapsed {
+            if local_loading && local.is_none() {
+                entries.push(QueueEntry::StatusMessage("Loading branches…".into()));
+            } else if branch_items.is_empty() {
+                entries.push(QueueEntry::StatusMessage(
+                    if query.is_empty() {
+                        "No local branches ahead of base."
+                    } else {
+                        "No matching branches."
+                    }
+                    .into(),
+                ));
+            } else {
+                for (index, branch) in branch_items.into_iter().enumerate() {
+                    let linked_pr = prs
+                        .and_then(|q| q.items.iter().find(|pr| pr.head_ref_name == branch.name))
+                        .cloned();
+                    entries.push(QueueEntry::LocalBranch {
+                        index,
+                        branch,
+                        default_base: default_base.clone(),
+                        linked_pr,
+                    });
+                }
+            }
+        }
+
+        // 4. Custom comparisons (manually opened diffs or PRs outside the queue).
+        let custom: Vec<ReviewTab> = custom_tabs(project, local, prs)
+            .into_iter()
+            .filter(|tab| matches_filter(query, &[&tab.label]))
+            .cloned()
+            .collect();
+        if !custom.is_empty() {
+            entries.push(QueueEntry::SectionHeader {
+                section: QueueSection::Custom,
+                count: Some(custom.len()),
+                prs_loading: false,
+            });
+            if !self.queue.custom_collapsed {
+                for tab in custom {
+                    entries.push(QueueEntry::CustomTab(tab));
+                }
+            }
+        }
+
+        entries
+    }
+
+    fn render_queue_entry(
+        &self,
+        repo: &str,
+        entry: &QueueEntry,
+        hover_suppressed: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        #[cfg(test)]
+        {
+            *self.queue.rows_rendered.borrow_mut() += 1;
+        }
+
+        let p = palette();
+        let inner: AnyElement = match entry {
+            QueueEntry::WorkingTreeHeader => div()
+                .w_full()
+                .h(px(LIST_ROW_HEIGHT))
+                .px(px(6.))
+                .flex()
+                .items_center()
+                .text_size(px(11.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(p.muted))
+                .child("Working tree")
+                .into_any_element(),
+
+            QueueEntry::WorkingTree {
+                item,
+                request,
+                file,
+                has_local,
+                default_base,
+                tip_branch,
+            } => {
+                let wt_active = self.is_working_tree_active(repo);
+                let wt_label = if item.branch == "detached HEAD" || item.branch.is_empty() {
+                    format!("Detached {}", item.sha.get(..7).unwrap_or(&item.sha))
+                } else {
+                    item.branch.clone()
+                };
+                let wt_trailing = if item.dirty {
+                    Some(
+                        div()
+                            .px(px(5.))
+                            .py(px(1.))
+                            .rounded(px(4.))
+                            .bg(rgb(p.surface))
+                            .border_1()
+                            .border_color(rgb(p.border))
+                            .text_size(px(10.))
+                            .line_height(px(12.))
+                            .text_color(rgb(p.blue))
+                            .flex_shrink_0()
+                            .child(format!("{}", item.changed_files))
+                            .into_any_element(),
+                    )
+                } else if *has_local {
+                    Some(
+                        div()
+                            .text_size(px(10.))
+                            .text_color(rgb(p.muted))
+                            .flex_shrink_0()
+                            .child("clean")
+                            .into_any_element(),
+                    )
+                } else {
+                    None
+                };
+                let wt_request = request.clone();
+                let wt_file = file.clone();
+                let wt_hover_item = item.clone();
+                let wt_default_base = default_base.clone();
+                let wt_tip_branch = tip_branch.clone();
+
+                QueueHoverCard::new(
+                    format!("queue-wt-{repo}"),
+                    hover_suppressed,
+                    queue_row("queue-working-tree-row", wt_active)
+                        .debug_selector(|| "queue-working-tree-row".into())
+                        .child(
+                            queue_row_button(
+                                "queue-working-tree",
+                                wt_label,
+                                Icon::new(IconName::MonitorDot)
+                                    .size(px(14.))
+                                    .flex_shrink_0()
+                                    .text_color(rgb(if item.dirty { p.blue } else { p.muted })),
+                                wt_trailing,
+                            )
+                            .aria_selected(wt_active)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.load_review(wt_request.clone(), wt_file.clone(), window, cx);
+                            })),
+                        ),
+                    move |_, _| {
+                        working_tree_hover_card(
+                            &wt_hover_item,
+                            wt_default_base.as_deref(),
+                            wt_tip_branch.as_ref(),
+                        )
+                    },
+                )
+                .into_any_element()
+            }
+
+            QueueEntry::SectionHeader {
+                section,
+                count,
+                prs_loading,
+            } => match section {
+                QueueSection::PullRequests => {
+                    let refresh_repo = repo.to_string();
+                    self.section_header(
+                        "section-pull-requests",
+                        "Pull requests",
+                        *count,
+                        self.queue.prs_collapsed,
+                        |this, _, _, cx| {
+                            this.queue.prs_collapsed = !this.queue.prs_collapsed;
+                            cx.notify();
+                        },
+                        Some(
+                            icon_button(
+                                "refresh-pr-queue",
+                                "Refresh pull requests",
+                                IconName::RefreshCw,
+                            )
+                            .size(px(20.))
+                            .disabled(*prs_loading)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.load_pull_request_queue(refresh_repo.clone(), window, cx);
+                            }))
+                            .into_any_element(),
+                        ),
+                        cx,
+                    )
+                    .into_any_element()
+                }
+                QueueSection::LocalBranches => self
+                    .section_header(
+                        "section-local-branches",
+                        "Local branches",
+                        *count,
+                        self.queue.branches_collapsed,
+                        |this, _, _, cx| {
+                            this.queue.branches_collapsed = !this.queue.branches_collapsed;
+                            cx.notify();
+                        },
+                        None,
+                        cx,
+                    )
+                    .into_any_element(),
+                QueueSection::Custom => self
+                    .section_header(
+                        "section-custom",
+                        "Custom",
+                        *count,
+                        self.queue.custom_collapsed,
+                        |this, _, _, cx| {
+                            this.queue.custom_collapsed = !this.queue.custom_collapsed;
+                            cx.notify();
+                        },
+                        None,
+                        cx,
+                    )
+                    .into_any_element(),
+            },
+
+            QueueEntry::StatusMessage(text) => div()
+                .w_full()
+                .h(px(LIST_ROW_HEIGHT))
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .text_size(px(11.))
+                .text_color(rgb(p.muted))
+                .child(div().min_w_0().truncate().child(text.clone()))
+                .into_any_element(),
+
+            QueueEntry::PullRequest { pr } => {
+                let pr_active = self.is_pr_active(repo, pr.number);
+                let importing =
+                    self.queue.importing_pr.as_ref() == Some(&(repo.to_string(), pr.number));
+                let (icon_name, icon_color) = if pr.is_draft {
+                    (IconName::GitPullRequestDraft, p.muted)
+                } else if pr.role == PullRequestQueueRole::ReviewRequested {
+                    (IconName::GitPullRequestArrow, p.blue)
+                } else {
+                    (IconName::GitPullRequest, p.success)
+                };
+                let trailing = row()
+                    .gap(px(4.))
+                    .flex_shrink_0()
+                    .when(
+                        pr.role == PullRequestQueueRole::ReviewRequested && !importing,
+                        |d| {
+                            d.child(
+                                div()
+                                    .size(px(6.))
+                                    .rounded_full()
+                                    .bg(rgb(p.blue))
+                                    .flex_shrink_0(),
+                            )
+                        },
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(rgb(p.muted))
+                            .child(if importing {
+                                "…".to_string()
+                            } else {
+                                format!("#{}", pr.number)
+                            }),
+                    )
+                    .into_any_element();
+
+                let click_repo = repo.to_string();
+                let click_pr = pr.clone();
+                let hover_pr = pr.clone();
+                let pr_number = pr.number;
+                let row_id = SharedString::from(format!("queue-pr-row-{pr_number}"));
+
+                QueueHoverCard::new(
+                    format!("queue-pr-{repo}-{pr_number}"),
+                    hover_suppressed,
+                    queue_row(row_id.clone(), pr_active)
+                        .debug_selector(move || row_id.to_string())
+                        .child(
+                            queue_row_button(
+                                SharedString::from(format!("queue-pr-btn-{pr_number}")),
+                                pr.title.clone(),
+                                Icon::new(icon_name)
+                                    .size(px(14.))
+                                    .flex_shrink_0()
+                                    .text_color(rgb(icon_color)),
+                                Some(trailing),
+                            )
+                            .disabled(importing)
+                            .aria_selected(pr_active)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.open_queued_pr(
+                                    click_repo.clone(),
+                                    click_pr.clone(),
+                                    window,
+                                    cx,
+                                );
+                            })),
+                        ),
+                    move |_, _| pr_hover_card(&hover_pr),
+                )
+                .into_any_element()
+            }
+
+            QueueEntry::LocalBranch {
+                index,
+                branch,
+                default_base,
+                linked_pr,
+            } => {
+                let branch_active = self.is_branch_active(repo, branch);
+                let trailing = if branch.ahead > 0 || linked_pr.is_some() {
+                    Some(
+                        row()
+                            .gap(px(4.))
+                            .flex_shrink_0()
+                            .when_some(linked_pr.as_ref(), |d, pr| {
+                                d.child(
+                                    div()
+                                        .text_size(px(10.))
+                                        .text_color(rgb(p.muted))
+                                        .child(format!("#{}", pr.number)),
+                                )
+                            })
+                            .when(branch.ahead > 0, |d| {
+                                d.child(
+                                    div()
+                                        .text_size(px(11.))
+                                        .text_color(rgb(p.muted))
+                                        .child(format!("+{}", branch.ahead)),
+                                )
+                            })
+                            .into_any_element(),
+                    )
+                } else {
+                    None
+                };
+
+                let click_repo = repo.to_string();
+                let click_ref = branch.ref_name.clone();
+                let hover_branch = branch.clone();
+                let hover_base = default_base.clone();
+                let hover_pr = linked_pr.clone();
+                let row_id = SharedString::from(format!("queue-branch-row-{index}"));
+
+                QueueHoverCard::new(
+                    format!("queue-branch-{repo}-{}", branch.name),
+                    hover_suppressed,
+                    queue_row(row_id.clone(), branch_active)
+                        .debug_selector(move || row_id.to_string())
+                        .child(
+                            queue_row_button(
+                                SharedString::from(format!("queue-branch-btn-{index}")),
+                                branch.name.clone(),
+                                Icon::new(IconName::GitBranch)
+                                    .size(px(14.))
+                                    .flex_shrink_0()
+                                    .text_color(rgb(if branch.current {
+                                        p.text
+                                    } else {
+                                        p.muted
+                                    })),
+                                trailing,
+                            )
+                            .aria_selected(branch_active)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.open_queued_branch(
+                                    click_repo.clone(),
+                                    click_ref.clone(),
+                                    window,
+                                    cx,
+                                );
+                            })),
+                        ),
+                    move |_, _| local_branch_hover_card(&hover_branch, &hover_base, hover_pr.as_ref()),
+                )
+                .into_any_element()
+            }
+
+            QueueEntry::CustomTab(tab) => {
+                let id = tab.id.clone();
+                let close = id.clone();
+                let active = self.workspace.active_tab_id.as_ref() == Some(&tab.id);
+                let request = tab.request.clone();
+                let file = tab.file.clone();
+                let hover_group = SharedString::from(format!("review-row-{id}"));
+                let icon = if tab.kind == TabKind::Pr {
+                    IconName::GitPullRequest
+                } else {
+                    IconName::GitCompare
+                };
+
+                queue_row(hover_group.clone(), active)
+                    .group(hover_group.clone())
+                    .child(
+                        queue_row_button(
+                            SharedString::from(format!("tab-{id}")),
+                            tab.label.clone(),
+                            Icon::new(icon)
+                                .size(px(14.))
+                                .flex_shrink_0()
+                                .text_color(rgb(p.muted)),
+                            None,
+                        )
+                        .aria_selected(active)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.load_review(request.clone(), file.clone(), window, cx)
+                        })),
+                    )
+                    .child(
+                        icon_button(
+                            SharedString::from(format!("close-{id}")),
+                            format!("Close {}", tab.label),
+                            IconName::Close,
+                        )
+                        .size(px(20.))
+                        .invisible()
+                        .group_hover(hover_group, |button| button.visible())
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.workspace_action(
+                                json!({ "type": "closeTab", "id": close }),
+                                active,
+                                window,
+                                cx,
+                            )
+                        })),
+                    )
+                    .into_any_element()
+            }
+        };
+
+        // Include the gap in the fixed row height so uniform_list viewport calculations stay exact.
+        div()
+            .w_full()
+            .h(px(QUEUE_ROW_STRIDE))
+            .pb(px(2.))
+            .child(inner)
+            .into_any_element()
+    }
+
     pub(super) fn sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = palette();
         let active_project = self.workspace.active_project().cloned();
@@ -1372,41 +1941,6 @@ impl Sift {
             || self.command_palette_open
             || self.commit_picker.open
             || self.settings_open;
-
-        let header = if let Some(project) = active_project.as_ref() {
-            row()
-                .h(px(HEADER_PILL_HEIGHT + UI_SPACING * 2.))
-                .flex_shrink_0()
-                .px(px(UI_SPACING))
-                .gap(px(UI_SPACING))
-                .child(self.render_repo_switcher(project, window, cx))
-                .child(self.render_branch_popover(&project.repo, &project.name, window, cx))
-        } else {
-            row()
-                .h(px(HEADER_PILL_HEIGHT + UI_SPACING * 2.))
-                .flex_shrink_0()
-                .pl(px(UI_SPACING + 8.))
-                .pr(px(UI_SPACING))
-                .justify_between()
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_size(px(12.))
-                        .text_color(rgb(p.muted))
-                        .child("Queue"),
-                )
-                .child(
-                    shortcut_icon_button(
-                        "add-project",
-                        "Open repository",
-                        IconName::Plus,
-                        &OpenProject,
-                        "Sift",
-                    )
-                    .debug_selector(|| "add-project".into())
-                    .on_click(cx.listener(|this, _, window, cx| this.pick_folder(window, cx))),
-                )
-        };
 
         let footer = row()
             .id("sidebar-footer")
@@ -1420,6 +1954,47 @@ impl Sift {
             .child(self.settings_button(cx));
 
         let Some(project) = active_project else {
+            let empty_repo_trigger = row()
+                .h(px(HEADER_PILL_HEIGHT + UI_SPACING * 2.))
+                .flex_shrink_0()
+                .px(px(UI_SPACING))
+                .child(
+                    pill_surface(BaseButton::new("add-project"))
+                        .debug_selector(|| "add-project".into())
+                        .flex_1()
+                        .min_w_0()
+                        .px(px(8.))
+                        .justify_start()
+                        .gap(px(6.))
+                        .focus_visible(|d| d.border_color(rgb(p.focus)))
+                        .accessibility_label("Open repository")
+                        .with_shortcut_tooltip("Open repository", &OpenProject, "Sift")
+                        .child(
+                            Icon::new(IconName::FolderPlus)
+                                .size(px(PILL_ICON_SIZE))
+                                .flex_shrink_0()
+                                .text_color(rgb(p.muted)),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(12.))
+                                .text_color(rgb(p.muted))
+                                .child("Open repository…"),
+                        )
+                        .child(
+                            Icon::new(IconName::Plus)
+                                .size(px(12.))
+                                .flex_shrink_0()
+                                .text_color(rgb(p.muted)),
+                        )
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.pick_folder(window, cx)),
+                        ),
+                );
+
             return column()
                 .id("project-sidebar")
                 .debug_selector(|| "project-sidebar".into())
@@ -1442,486 +2017,24 @@ impl Sift {
                         .debug_selector(|| "sidebar-empty".into()),
                     ),
                 )
-                .child(header)
+                .child(empty_repo_trigger)
                 .child(div().flex_1())
                 .child(footer)
                 .into_any_element();
         };
 
+        let header = row()
+            .h(px(HEADER_PILL_HEIGHT + UI_SPACING * 2.))
+            .flex_shrink_0()
+            .px(px(UI_SPACING))
+            .gap(px(UI_SPACING))
+            .child(self.render_repo_switcher(&project, window, cx))
+            .child(self.render_branch_popover(&project.repo, &project.name, window, cx));
+
         let repo = project.repo.clone();
         let query = self.queue.filter_query(cx);
-        let local = self.queue.local.get(&repo).cloned();
-        let local_loading = self.queue.local_loading.contains(&repo);
-        let prs = self.queue.pull_requests.get(&repo).cloned();
-        let prs_loading = self.queue.pull_requests_loading.contains(&repo);
-
-        let mut sections = column().gap(px(10.));
-
-        // 1. Working tree section (current checkout).
-        let current_tab = project.tabs.iter().find(|t| t.kind == TabKind::Current);
-        let working_item = local
-            .as_ref()
-            .map(|q| q.working_tree.clone())
-            .unwrap_or_else(|| {
-                let branch = current_tab
-                    .and_then(|t| t.label.strip_prefix("Working tree · "))
-                    .unwrap_or("Working tree")
-                    .to_string();
-                WorkingTreeQueueItem {
-                    branch,
-                    sha: current_tab
-                        .and_then(|t| t.head_sha.clone())
-                        .unwrap_or_default(),
-                    ..Default::default()
-                }
-            });
-        let working_matches = matches_filter(&query, &["working tree", &working_item.branch]);
-        if working_matches {
-            let wt_active = self.is_working_tree_active(&repo);
-            let wt_request = current_tab
-                .map(|t| t.request.clone())
-                .unwrap_or_else(|| ReviewRequest::working_tree(repo.clone()));
-            let wt_file = current_tab.and_then(|t| t.file.clone());
-            let wt_label = if working_item.branch == "detached HEAD"
-                || working_item.branch.is_empty()
-            {
-                format!(
-                    "Detached {}",
-                    working_item.sha.get(..7).unwrap_or(&working_item.sha)
-                )
-            } else {
-                working_item.branch.clone()
-            };
-            let wt_trailing = if working_item.dirty {
-                Some(
-                    div()
-                        .px(px(5.))
-                        .py(px(1.))
-                        .rounded(px(4.))
-                        .bg(rgb(p.surface))
-                        .border_1()
-                        .border_color(rgb(p.border))
-                        .text_size(px(10.))
-                        .line_height(px(12.))
-                        .text_color(rgb(p.blue))
-                        .flex_shrink_0()
-                        .child(format!("{}", working_item.changed_files))
-                        .into_any_element(),
-                )
-            } else if local.is_some() {
-                Some(
-                    div()
-                        .text_size(px(10.))
-                        .text_color(rgb(p.muted))
-                        .flex_shrink_0()
-                        .child("clean")
-                        .into_any_element(),
-                )
-            } else {
-                None
-            };
-            let wt_default_base = local.as_ref().map(|q| q.default_base.clone());
-            let wt_tip_branch = local
-                .as_ref()
-                .and_then(|q| q.branches.iter().find(|b| b.current).cloned());
-            let wt_hover_item = working_item.clone();
-
-            let wt_row = QueueHoverCard::new(
-                format!("queue-wt-{repo}"),
-                hover_suppressed,
-                queue_row("queue-working-tree-row", wt_active)
-                    .debug_selector(|| "queue-working-tree-row".into())
-                    .child(
-                        queue_row_button(
-                            "queue-working-tree",
-                            wt_label,
-                            Icon::new(IconName::MonitorDot)
-                                .size(px(14.))
-                                .flex_shrink_0()
-                                .text_color(rgb(if working_item.dirty {
-                                    p.blue
-                                } else {
-                                    p.muted
-                                })),
-                            wt_trailing,
-                        )
-                        .aria_selected(wt_active)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.load_review(wt_request.clone(), wt_file.clone(), window, cx);
-                        })),
-                    ),
-                move |_, _| {
-                    working_tree_hover_card(
-                        &wt_hover_item,
-                        wt_default_base.as_deref(),
-                        wt_tip_branch.as_ref(),
-                    )
-                },
-            );
-
-            sections = sections.child(
-                column()
-                    .gap(px(2.))
-                    .child(
-                        div()
-                            .px(px(6.))
-                            .h(px(20.))
-                            .flex()
-                            .items_center()
-                            .text_size(px(11.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(p.muted))
-                            .child("Working tree"),
-                    )
-                    .child(wt_row),
-            );
-        }
-
-        // 2. Pull requests section (authored by me + review requested).
-        let pr_items: Vec<PullRequestQueueItem> = prs
-            .as_ref()
-            .map(|queue| {
-                queue
-                    .items
-                    .iter()
-                    .filter(|pr| {
-                        let number_tag = format!("#{}", pr.number);
-                        let role_text = match pr.role {
-                            PullRequestQueueRole::Authored => "mine authored",
-                            PullRequestQueueRole::ReviewRequested => "review requested",
-                            PullRequestQueueRole::Both => "mine review requested",
-                        };
-                        matches_filter(
-                            &query,
-                            &[
-                                &pr.title,
-                                &number_tag,
-                                &pr.author,
-                                &pr.head_ref_name,
-                                &pr.base_ref_name,
-                                role_text,
-                                if pr.is_draft { "draft" } else { "open" },
-                            ],
-                        )
-                    })
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default();
-        let pr_refresh_repo = repo.clone();
-        let pr_count = prs.as_ref().map(|_| pr_items.len());
-        let mut pr_section = column().gap(px(2.)).child(self.section_header(
-            "section-pull-requests",
-            "Pull requests",
-            pr_count,
-            self.queue.prs_collapsed,
-            |this, _, _, cx| {
-                this.queue.prs_collapsed = !this.queue.prs_collapsed;
-                cx.notify();
-            },
-            Some(
-                icon_button(
-                    "refresh-pr-queue",
-                    "Refresh pull requests",
-                    IconName::RefreshCw,
-                )
-                .size(px(20.))
-                .disabled(prs_loading)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.load_pull_request_queue(pr_refresh_repo.clone(), window, cx);
-                }))
-                .into_any_element(),
-            ),
-            cx,
-        ));
-
-        if !self.queue.prs_collapsed {
-            if prs_loading && prs.is_none() {
-                pr_section = pr_section.child(list_empty_state("Loading pull requests…"));
-            } else if let Some(reason) = prs
-                .as_ref()
-                .and_then(|queue| queue.unavailable_reason.as_ref())
-                .filter(|_| pr_items.is_empty())
-            {
-                pr_section = pr_section.child(
-                    list_empty_state(reason.clone()).whitespace_normal(),
-                );
-            } else if pr_items.is_empty() {
-                pr_section = pr_section.child(list_empty_state(if query.is_empty() {
-                    "No open PRs in your queue."
-                } else {
-                    "No matching pull requests."
-                }));
-            } else {
-                for pr in pr_items {
-                    let pr_active = self.is_pr_active(&repo, pr.number);
-                    let importing =
-                        self.queue.importing_pr.as_ref() == Some(&(repo.clone(), pr.number));
-                    let (icon_name, icon_color) = if pr.is_draft {
-                        (IconName::GitPullRequestDraft, p.muted)
-                    } else if pr.role == PullRequestQueueRole::ReviewRequested {
-                        (IconName::GitPullRequestArrow, p.blue)
-                    } else {
-                        (IconName::GitPullRequest, p.success)
-                    };
-                    let trailing = row()
-                        .gap(px(4.))
-                        .flex_shrink_0()
-                        .when(
-                            pr.role == PullRequestQueueRole::ReviewRequested && !importing,
-                            |d| {
-                                d.child(
-                                    div()
-                                        .size(px(6.))
-                                        .rounded_full()
-                                        .bg(rgb(p.blue))
-                                        .flex_shrink_0(),
-                                )
-                            },
-                        )
-                        .child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(rgb(p.muted))
-                                .child(if importing {
-                                    "…".to_string()
-                                } else {
-                                    format!("#{}", pr.number)
-                                }),
-                        )
-                        .into_any_element();
-
-                    let click_repo = repo.clone();
-                    let click_pr = pr.clone();
-                    let hover_pr = pr.clone();
-                    let pr_number = pr.number;
-                    let row_id = SharedString::from(format!("queue-pr-row-{pr_number}"));
-
-                    pr_section = pr_section.child(QueueHoverCard::new(
-                        format!("queue-pr-{repo}-{pr_number}"),
-                        hover_suppressed,
-                        queue_row(row_id.clone(), pr_active)
-                            .debug_selector(move || row_id.to_string())
-                            .child(
-                                queue_row_button(
-                                    SharedString::from(format!("queue-pr-btn-{pr_number}")),
-                                    pr.title.clone(),
-                                    Icon::new(icon_name)
-                                        .size(px(14.))
-                                        .flex_shrink_0()
-                                        .text_color(rgb(icon_color)),
-                                    Some(trailing),
-                                )
-                                .disabled(importing)
-                                .aria_selected(pr_active)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.open_queued_pr(
-                                        click_repo.clone(),
-                                        click_pr.clone(),
-                                        window,
-                                        cx,
-                                    );
-                                })),
-                            ),
-                        move |_, _| pr_hover_card(&hover_pr),
-                    ));
-                }
-            }
-        }
-        sections = sections.child(pr_section);
-
-        // 3. Local branches section.
-        let default_base = local
-            .as_ref()
-            .map(|q| q.default_base.clone())
-            .unwrap_or_else(|| "main".into());
-        let branch_items: Vec<LocalBranchItem> = local
-            .as_ref()
-            .map(|queue| {
-                visible_local_branches(queue)
-                    .into_iter()
-                    .filter(|branch| {
-                        matches_filter(&query, &[&branch.name, &branch.subject, &branch.author])
-                    })
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default();
-        let branch_count = local.as_ref().map(|_| branch_items.len());
-        let mut branch_section = column().gap(px(2.)).child(self.section_header(
-            "section-local-branches",
-            "Local branches",
-            branch_count,
-            self.queue.branches_collapsed,
-            |this, _, _, cx| {
-                this.queue.branches_collapsed = !this.queue.branches_collapsed;
-                cx.notify();
-            },
-            None,
-            cx,
-        ));
-
-        if !self.queue.branches_collapsed {
-            if local_loading && local.is_none() {
-                branch_section = branch_section.child(list_empty_state("Loading branches…"));
-            } else if branch_items.is_empty() {
-                branch_section = branch_section.child(list_empty_state(if query.is_empty() {
-                    "No local branches ahead of base."
-                } else {
-                    "No matching branches."
-                }));
-            } else {
-                for (index, branch) in branch_items.into_iter().enumerate() {
-                    let branch_active = self.is_branch_active(&repo, &branch);
-                    let linked_pr = prs
-                        .as_ref()
-                        .and_then(|q| q.items.iter().find(|pr| pr.head_ref_name == branch.name))
-                        .cloned();
-
-                    let trailing = if branch.ahead > 0 || linked_pr.is_some() {
-                        Some(
-                            row()
-                                .gap(px(4.))
-                                .flex_shrink_0()
-                                .when_some(linked_pr.as_ref(), |d, pr| {
-                                    d.child(
-                                        div()
-                                            .text_size(px(10.))
-                                            .text_color(rgb(p.muted))
-                                            .child(format!("#{}", pr.number)),
-                                    )
-                                })
-                                .when(branch.ahead > 0, |d| {
-                                    d.child(
-                                        div()
-                                            .text_size(px(11.))
-                                            .text_color(rgb(p.muted))
-                                            .child(format!("+{}", branch.ahead)),
-                                    )
-                                })
-                                .into_any_element(),
-                        )
-                    } else {
-                        None
-                    };
-
-                    let click_repo = repo.clone();
-                    let click_ref = branch.ref_name.clone();
-                    let hover_branch = branch.clone();
-                    let hover_base = default_base.clone();
-                    let row_id = SharedString::from(format!("queue-branch-row-{index}"));
-
-                    branch_section = branch_section.child(QueueHoverCard::new(
-                        format!("queue-branch-{repo}-{}", branch.name),
-                        hover_suppressed,
-                        queue_row(row_id.clone(), branch_active)
-                            .debug_selector(move || row_id.to_string())
-                            .child(
-                                queue_row_button(
-                                    SharedString::from(format!("queue-branch-btn-{index}")),
-                                    branch.name.clone(),
-                                    Icon::new(IconName::GitBranch)
-                                        .size(px(14.))
-                                        .flex_shrink_0()
-                                        .text_color(rgb(if branch.current {
-                                            p.text
-                                        } else {
-                                            p.muted
-                                        })),
-                                    trailing,
-                                )
-                                .aria_selected(branch_active)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.open_queued_branch(
-                                        click_repo.clone(),
-                                        click_ref.clone(),
-                                        window,
-                                        cx,
-                                    );
-                                })),
-                            ),
-                        move |_, _| {
-                            local_branch_hover_card(&hover_branch, &hover_base, linked_pr.as_ref())
-                        },
-                    ));
-                }
-            }
-        }
-        sections = sections.child(branch_section);
-
-        // 4. Custom comparisons (manually opened diffs or PRs outside the queue).
-        let custom: Vec<ReviewTab> = custom_tabs(&project, local.as_ref(), prs.as_ref())
-            .into_iter()
-            .filter(|tab| matches_filter(&query, &[&tab.label]))
-            .cloned()
-            .collect();
-        if !custom.is_empty() {
-            let mut custom_section = column().gap(px(2.)).child(self.section_header(
-                "section-custom",
-                "Custom",
-                Some(custom.len()),
-                self.queue.custom_collapsed,
-                |this, _, _, cx| {
-                    this.queue.custom_collapsed = !this.queue.custom_collapsed;
-                    cx.notify();
-                },
-                None,
-                cx,
-            ));
-            if !self.queue.custom_collapsed {
-                for tab in custom {
-                    let id = tab.id.clone();
-                    let close = id.clone();
-                    let active = self.workspace.active_tab_id.as_ref() == Some(&tab.id);
-                    let request = tab.request.clone();
-                    let file = tab.file.clone();
-                    let hover_group = SharedString::from(format!("review-row-{id}"));
-                    let icon = if tab.kind == TabKind::Pr {
-                        IconName::GitPullRequest
-                    } else {
-                        IconName::GitCompare
-                    };
-
-                    custom_section = custom_section.child(
-                        queue_row(hover_group.clone(), active)
-                            .group(hover_group.clone())
-                            .child(
-                                queue_row_button(
-                                    SharedString::from(format!("tab-{id}")),
-                                    tab.label.clone(),
-                                    Icon::new(icon)
-                                        .size(px(14.))
-                                        .flex_shrink_0()
-                                        .text_color(rgb(p.muted)),
-                                    None,
-                                )
-                                .aria_selected(active)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.load_review(request.clone(), file.clone(), window, cx)
-                                })),
-                            )
-                            .child(
-                                icon_button(
-                                    SharedString::from(format!("close-{id}")),
-                                    format!("Close {}", tab.label),
-                                    IconName::Close,
-                                )
-                                .invisible()
-                                .group_hover(hover_group, |button| button.visible())
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.workspace_action(
-                                        json!({ "type": "closeTab", "id": close }),
-                                        active,
-                                        window,
-                                        cx,
-                                    )
-                                })),
-                            ),
-                    );
-                }
-            }
-            sections = sections.child(custom_section);
-        }
+        let entries = Rc::new(self.queue_entries(&project, &query));
+        let count = entries.len();
 
         let filter_bar = row()
             .flex_shrink_0()
@@ -1970,6 +2083,33 @@ impl Sift {
                     }),
             );
 
+        let list = div()
+            .flex_1()
+            .min_h_0()
+            .overflow_hidden()
+            .px(px(UI_SPACING))
+            .pb(px(UI_SPACING))
+            .child(
+                uniform_list(
+                    "review-queue-scroll",
+                    count,
+                    cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
+                        range
+                            .map(|index| {
+                                this.render_queue_entry(
+                                    &repo,
+                                    &entries[index],
+                                    hover_suppressed,
+                                    cx,
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                    }),
+                )
+                .size_full()
+                .track_scroll(&self.queue.scroll),
+            );
+
         column()
             .id("project-sidebar")
             .debug_selector(|| "project-sidebar".into())
@@ -1983,16 +2123,7 @@ impl Sift {
             .border_color(rgb(p.border))
             .child(header)
             .child(filter_bar)
-            .child(
-                div()
-                    .id("review-queue-scroll")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .px(px(UI_SPACING))
-                    .pb(px(UI_SPACING * 2.))
-                    .child(sections),
-            )
+            .child(list)
             .child(footer)
             .into_any_element()
     }

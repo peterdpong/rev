@@ -217,36 +217,28 @@ impl Sift {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let title = "Custom diff or PR in";
+        let title = "Open diff in";
         let mut body = column().gap(px(POPOVER_PADDING));
         let mut footer = icon_actions().justify_end();
-        body = body
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(rgb(palette().muted))
-                    .whitespace_normal()
-                    .child("Compare any branch, commit, or paste a GitHub PR number or URL."),
-            )
-            .child(
-                row()
-                    .items_start()
-                    .gap(px(POPOVER_PADDING))
-                    .child(self.form_field(
-                        &form.base_input,
-                        "base-input",
-                        "Base",
-                        "Base branch; leave blank to detect",
-                    ))
-                    .child(div().flex().w(relative(0.65)).min_w_0().child(
-                        self.form_field(
-                            &form.head_input,
-                            "head-input",
-                            "Branch or PR",
-                            "Branch, PR number or URL; leave blank for HEAD",
-                        ),
-                    )),
-            );
+        body = body.child(
+            row()
+                .items_start()
+                .gap(px(POPOVER_PADDING))
+                .child(self.form_field(
+                    &form.base_input,
+                    "base-input",
+                    "Base",
+                    "Base branch; leave blank to detect",
+                ))
+                .child(div().flex().w(relative(0.65)).min_w_0().child(
+                    self.form_field(
+                        &form.head_input,
+                        "head-input",
+                        "Branch or PR",
+                        "Branch, PR number or URL; leave blank for HEAD",
+                    ),
+                )),
+        );
         if let Some(error) = &self.error {
             body = body.child(div().text_color(rgb(palette().danger)).child(error.clone()));
         }

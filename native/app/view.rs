@@ -55,7 +55,7 @@ impl Sift {
             .trigger(
                 icon_button(
                     SharedString::from(id.clone()),
-                    format!("Custom diff or PR in {project_name}"),
+                    format!("Open diff in {project_name}"),
                     IconName::Plus,
                 )
                 .debug_selector({
@@ -1472,5 +1472,60 @@ mod tests {
         cx.simulate_click(gpui_kit::point(px(900.), px(500.)), Default::default());
         draw(cx);
         assert!(cx.update(|_, cx| !view.read(cx).queue.repo_switcher_open));
+    }
+
+    #[gpui::test]
+    fn review_queue_list_virtualizes_large_branch_lists(cx: &mut TestAppContext) {
+        use crate::model::{LocalBranchItem, LocalQueue, WorkingTreeQueueItem};
+        use crate::workspace_state::Project;
+
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::diff::init(cx);
+            crate::theme::init(cx);
+        });
+
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut app = fixture(window, cx);
+            app.workspace.projects = vec![Project {
+                repo: "/repo".into(),
+                name: "sift".into(),
+                collapsed: false,
+                last_tab_id: None,
+                tabs: Vec::new(),
+            }];
+            let branches = (0..500)
+                .map(|i| LocalBranchItem {
+                    name: format!("agent/branch-{i:03}"),
+                    ref_name: format!("refs/heads/agent/branch-{i:03}"),
+                    sha: format!("{i:040x}"),
+                    ahead: 1,
+                    ..Default::default()
+                })
+                .collect();
+            app.queue.local.insert(
+                "/repo".into(),
+                LocalQueue {
+                    repo: "/repo".into(),
+                    default_base: "origin/main".into(),
+                    working_tree: WorkingTreeQueueItem {
+                        branch: "main".into(),
+                        sha: "0000000000000000".into(),
+                        ..Default::default()
+                    },
+                    branches,
+                },
+            );
+            app
+        });
+
+        draw(cx);
+        cx.update(|_, cx| {
+            let rendered = *view.read(cx).queue.rows_rendered.borrow();
+            assert!(
+                rendered > 0 && rendered < 100,
+                "expected viewport-only rendering for 500 branches, rendered {rendered}"
+            );
+        });
     }
 }
