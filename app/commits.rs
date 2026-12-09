@@ -1,15 +1,11 @@
 use crate::model::*;
 use crate::sift::*;
 use crate::ui::controls::*;
+use crate::ui::icon::{Icon, IconName};
 use crate::ui::popover::*;
 use crate::ui::theme::*;
-use gpui_kit::prelude::*;
-use gpui_kit::*;
-use gpui_kit::{
-    assets::IconName,
-    base::{Button as BaseButton, Popover},
-    component::Icon,
-};
+use gpui::prelude::*;
+use gpui::*;
 use serde_json::json;
 
 const MENU_WIDTH: f32 = 420.;

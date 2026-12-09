@@ -1,16 +1,13 @@
 use crate::model::*;
 use crate::sift::*;
+use crate::ui::command::{Command, CommandGroup, CommandItem, CommandState, Disableable as _};
 use crate::ui::controls::*;
+use crate::ui::icon::{Icon, IconName};
 use crate::ui::popover::popover_surface;
 use crate::ui::theme::*;
 use crate::workspace_state::TabKind;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{
-    Disableable as _, Icon,
-    command::{Command, CommandGroup, CommandItem, CommandState},
-};
-use gpui_kit::prelude::*;
-use gpui_kit::*;
+use gpui::prelude::*;
+use gpui::*;
 use serde_json::json;
 
 const PALETTE_WIDTH: f32 = 560.;

@@ -19,7 +19,7 @@ mod ui;
 mod view;
 mod working_tree;
 mod workspace_state;
-use gpui_kit::*;
+use gpui::*;
 use model::{CommitRange, ReviewRequest};
 use sift::*;
 
@@ -83,48 +83,46 @@ fn initial_review() -> anyhow::Result<Option<ReviewRequest>> {
 fn main() -> anyhow::Result<()> {
     let initial = initial_review()?;
     let backend = backend::Backend::start();
-    gpui_kit::application()
-        .with_assets(gpui_kit::assets::AllAssets)
-        .run(move |cx| {
-            gpui_kit::init(cx);
-            diff::init(cx);
-            ui::theme::init(cx);
-            sift::init(cx);
-            cx.on_action(|_: &Quit, cx| cx.quit());
-            if let Ok(service) = &backend {
-                let service = service.clone();
-                cx.on_app_quit(move |_| {
-                    service.close();
-                    async {}
-                })
-                .detach();
-            }
-            cx.on_window_closed(|cx, _| {
-                if cx.windows().is_empty() {
-                    cx.quit();
-                }
+    ui::shell::application().run(move |cx| {
+        ui::init(cx);
+        diff::init(cx);
+        ui::theme::init(cx);
+        sift::init(cx);
+        cx.on_action(|_: &Quit, cx| cx.quit());
+        if let Ok(service) = &backend {
+            let service = service.clone();
+            cx.on_app_quit(move |_| {
+                service.close();
+                async {}
             })
             .detach();
-            let options = WindowOptions {
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Sift".into()),
-                    appears_transparent: true,
-                    traffic_light_position: Some(point(px(12.), px(12.))),
-                    ..Default::default()
-                }),
-                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                    None,
-                    size(px(1320.), px(860.)),
-                    cx,
-                ))),
-                window_min_size: Some(size(px(940.), px(600.))),
-                ..gpui_kit::component::TitleBar::window_options()
-            };
-            gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| Sift::new(backend, initial, window, cx))
-            })
-            .expect("open Sift window");
-            cx.activate(true);
-        });
+        }
+        cx.on_window_closed(|cx, _| {
+            if cx.windows().is_empty() {
+                cx.quit();
+            }
+        })
+        .detach();
+        let options = WindowOptions {
+            titlebar: Some(TitlebarOptions {
+                title: Some("Sift".into()),
+                appears_transparent: true,
+                traffic_light_position: Some(point(px(12.), px(12.))),
+                ..Default::default()
+            }),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                None,
+                size(px(1320.), px(860.)),
+                cx,
+            ))),
+            window_min_size: Some(size(px(940.), px(600.))),
+            ..ui::shell::window_options()
+        };
+        ui::shell::open_window(options, cx, |window, cx| {
+            cx.new(|cx| Sift::new(backend, initial, window, cx))
+        })
+        .expect("open Sift window");
+        cx.activate(true);
+    });
     Ok(())
 }

@@ -11,13 +11,14 @@ use crate::{
     settings::{DiffLayout, Settings},
     workspace_state::WorkspaceState,
 };
-use gpui_kit::prelude::*;
-use gpui_kit::*;
+use crate::ui::command::CommandState;
+use gpui::prelude::*;
+use gpui::*;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::{collections::HashMap, path::PathBuf};
 
-gpui_kit::actions!(
+gpui::actions!(
     sift,
     [
         Quit,
@@ -94,7 +95,7 @@ pub struct Sift {
     pub(crate) revalidate_pull_request: bool,
     pub(crate) focus: FocusHandle,
     pub(crate) branch_popover: BranchPopover,
-    pub(crate) command_palette: Option<Entity<gpui_kit::component::command::CommandState>>,
+    pub(crate) command_palette: Option<Entity<CommandState>>,
     pub(crate) command_palette_open: bool,
     pub(crate) folder_picker_open: bool,
     pub(crate) loading: bool,

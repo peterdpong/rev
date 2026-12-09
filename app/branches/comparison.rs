@@ -1,10 +1,7 @@
 use crate::ui::controls::*;
+use crate::ui::icon::{Icon, IconName};
 use crate::ui::theme::*;
-use gpui_kit::*;
-use gpui_kit::{
-    assets::IconName,
-    component::{ActiveTheme as _, Icon},
-};
+use gpui::*;
 
 fn branch_pill() -> Div {
     row()
@@ -22,7 +19,7 @@ fn branch_name(name: String, cx: &App) -> Div {
         .min_w_0()
         .px(px(HEADER_PILL_PADDING))
         .truncate()
-        .font_family(cx.theme().mono_font_family.clone())
+        .font_family(mono_font_family(cx))
         .text_size(px(12.))
         .text_color(rgb(palette().text))
         .child(name)

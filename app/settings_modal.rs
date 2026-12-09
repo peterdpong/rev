@@ -1,15 +1,11 @@
 use crate::settings::{DiffLayout, Settings, ThemePreference};
 use crate::sift::*;
 use crate::ui::controls::*;
+use crate::ui::icon::IconName;
 use crate::ui::popover::*;
 use crate::ui::theme::*;
-use gpui_kit::prelude::*;
-use gpui_kit::*;
-use gpui_kit::{
-    assets::IconName,
-    base::{Button as BaseButton, Dialog},
-    component::switch::Switch,
-};
+use gpui::prelude::*;
+use gpui::*;
 use std::rc::Rc;
 
 const SETTINGS_WIDTH: f32 = 560.;
