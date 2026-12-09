@@ -1,32 +1,32 @@
-use std::collections::HashMap;
-use super::controls::*;
 use crate::{
     diff::{Diff, DiffEvent, DiffFile, DiffHunkSeparator, DiffMode, DiffState},
-    theme::*,
+    ui::controls::*,
+    ui::theme::*,
 };
+use std::collections::HashMap;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-pub(super) enum DiffViewEvent {
+pub(crate) enum DiffViewEvent {
     ToggleViewed(String),
     VisibleFileChanged(String),
 }
 
 #[derive(Default, PartialEq)]
-pub(super) struct DiffViewStatus {
+pub(crate) struct DiffViewStatus {
     pub path: Option<String>,
     pub loading: bool,
     pub files: HashMap<String, DiffFileStatus>,
 }
 
 #[derive(Default, PartialEq)]
-pub(super) struct DiffFileStatus {
+pub(crate) struct DiffFileStatus {
     pub counts: (usize, usize),
     pub viewed: bool,
     pub disabled: bool,
 }
 
-pub(super) struct DiffView {
+pub(crate) struct DiffView {
     state: Entity<DiffState>,
     status: DiffViewStatus,
     wrap: bool,
@@ -38,7 +38,7 @@ pub(super) struct DiffView {
 impl EventEmitter<DiffViewEvent> for DiffView {}
 
 impl DiffView {
-    pub(super) fn new(cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         let state = cx.new(|cx| DiffState::new([], cx));
         let subscriptions = vec![
             cx.observe(&state, |_, _, cx| cx.notify()),
@@ -59,23 +59,23 @@ impl DiffView {
         }
     }
 
-    pub(super) fn state(&self) -> &Entity<DiffState> {
+    pub(crate) fn state(&self) -> &Entity<DiffState> {
         &self.state
     }
 
-    pub(super) fn is_selecting(&self, cx: &App) -> bool {
+    pub(crate) fn is_selecting(&self, cx: &App) -> bool {
         let state = self.state.read(cx);
         state.is_selecting_lines() || state.is_selecting_text(cx)
     }
 
-    pub(super) fn sync_status(&mut self, status: DiffViewStatus, cx: &mut Context<Self>) {
+    pub(crate) fn sync_status(&mut self, status: DiffViewStatus, cx: &mut Context<Self>) {
         if self.status != status {
             self.status = status;
             cx.notify();
         }
     }
 
-    pub(super) fn set_files(
+    pub(crate) fn set_files(
         &mut self,
         files: impl IntoIterator<Item = DiffFile>,
         cx: &mut Context<Self>,
@@ -85,7 +85,7 @@ impl DiffView {
         self.show_files(path.as_deref(), false, cx);
     }
 
-    pub(super) fn refresh_files(
+    pub(crate) fn refresh_files(
         &mut self,
         files: Vec<DiffFile>,
         preserve_scroll: bool,
@@ -117,7 +117,7 @@ impl DiffView {
         });
     }
 
-    pub(super) fn focus_file(&mut self, path: &str, cx: &mut Context<Self>) {
+    pub(crate) fn focus_file(&mut self, path: &str, cx: &mut Context<Self>) {
         let shown = self.state.read(cx).files().first().map(|file| file.path().to_string());
         if self.single_file && shown.as_deref() != Some(path) {
             self.show_files(Some(path), false, cx);
@@ -130,11 +130,11 @@ impl DiffView {
         });
     }
 
-    pub(super) fn is_single_file(&self) -> bool {
+    pub(crate) fn is_single_file(&self) -> bool {
         self.single_file
     }
 
-    pub(super) fn toggle_single_file(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_single_file(&mut self, cx: &mut Context<Self>) {
         self.single_file = !self.single_file;
         let path = self.status.path.clone();
         self.show_files(path.as_deref(), false, cx);
@@ -144,16 +144,16 @@ impl DiffView {
         }
     }
 
-    pub(super) fn clear_selection(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn clear_selection(&mut self, cx: &mut Context<Self>) {
         self.state
             .update(cx, |state, cx| state.set_selected_lines(None, cx));
     }
 
-    pub(super) fn is_split(&self, cx: &App) -> bool {
+    pub(crate) fn is_split(&self, cx: &App) -> bool {
         self.state.read(cx).mode() == DiffMode::Split
     }
 
-    pub(super) fn set_split(&mut self, split: bool, cx: &mut Context<Self>) {
+    pub(crate) fn set_split(&mut self, split: bool, cx: &mut Context<Self>) {
         let mode = if split {
             DiffMode::Split
         } else {
@@ -162,12 +162,12 @@ impl DiffView {
         self.state.update(cx, |state, cx| state.set_mode(mode, cx));
     }
 
-    pub(super) fn set_wrap(&mut self, wrap: bool, cx: &mut Context<Self>) {
+    pub(crate) fn set_wrap(&mut self, wrap: bool, cx: &mut Context<Self>) {
         self.wrap = wrap;
         cx.notify();
     }
 
-    pub(super) fn toggle_mode(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_mode(&mut self, cx: &mut Context<Self>) {
         let mode = if self.is_split(cx) {
             DiffMode::Unified
         } else {
@@ -176,11 +176,11 @@ impl DiffView {
         self.state.update(cx, |state, cx| state.set_mode(mode, cx));
     }
 
-    pub(super) fn wraps_lines(&self) -> bool {
+    pub(crate) fn wraps_lines(&self) -> bool {
         self.wrap
     }
 
-    pub(super) fn toggle_wrap(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_wrap(&mut self, cx: &mut Context<Self>) {
         self.wrap = !self.wrap;
         cx.notify();
     }
@@ -302,7 +302,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let view = cx.new(DiffView::new);
         let (_, cx) = cx.add_window_view(|_, _| Host { view: view.clone() });
@@ -341,7 +341,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|_, cx| ResizableHost {
             width: 700.,
@@ -363,7 +363,7 @@ mod tests {
         for _ in 0..3 {
             draw(cx);
         }
-        let inset = px(crate::theme::UI_SPACING);
+        let inset = px(crate::ui::theme::UI_SPACING);
         let heading = cx.debug_bounds("diff-heading-file.rs").unwrap();
         assert_eq!(heading.right(), px(700.) - inset);
 
@@ -421,7 +421,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
         let (host, cx) = cx.add_window_view(|_, cx| Host {
             view: cx.new(|cx| {
@@ -446,7 +446,7 @@ mod tests {
             copy.left() > heading.left() && copy.right() < heading.right(),
             "sit inside the file header: {heading:?}, {copy:?}"
         );
-        assert_eq!(copy.size.height, px(crate::app::controls::HEADER_PILL_HEIGHT));
+        assert_eq!(copy.size.height, px(crate::ui::controls::HEADER_PILL_HEIGHT));
         let labelled = cx.update(|window, _| window.find_by_label("Copy file path").bounds());
         assert_eq!(labelled, copy);
 
@@ -471,7 +471,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::diff::init(cx);
-            crate::theme::init(cx);
+            crate::ui::theme::init(cx);
         });
 
         let (host, cx) = cx.add_window_view(|_, cx| Host {

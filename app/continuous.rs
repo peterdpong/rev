@@ -1,6 +1,11 @@
-use super::*;
+use crate::diff::*;
+use crate::model::*;
+use crate::sift::*;
+use gpui_kit::*;
+use serde_json::json;
+use std::collections::HashMap;
 
-pub(super) fn prepare_patches(
+pub(crate) fn prepare_patches(
     entries: Vec<ReviewPatch>,
 ) -> (HashMap<String, FilePatch>, Vec<DiffFile>) {
     let mut patches = HashMap::new();
@@ -76,7 +81,7 @@ mod tests {
 }
 
 impl Sift {
-    pub(super) fn set_active_file(&mut self, path: String, cx: &mut Context<Self>) {
+    pub(crate) fn set_active_file(&mut self, path: String, cx: &mut Context<Self>) {
         if self.file.as_ref() == Some(&path) {
             return;
         }
@@ -85,7 +90,7 @@ impl Sift {
         cx.notify();
     }
 
-    pub(super) fn load_patches(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn load_patches(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(review), Some(backend)) = (self.review.as_ref(), self.backend.clone()) else {
             return;
         };
@@ -138,7 +143,7 @@ impl Sift {
         cx.notify();
     }
 
-    pub(super) fn jump_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn jump_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(review) = self.review.as_ref() else {
             return;
         };
@@ -160,7 +165,7 @@ impl Sift {
         self.save_workspace();
     }
 
-    pub(super) fn mark_file_viewed(
+    pub(crate) fn mark_file_viewed(
         &mut self,
         path: String,
         window: &mut Window,

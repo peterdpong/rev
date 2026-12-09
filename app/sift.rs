@@ -1,39 +1,22 @@
+use crate::branches::popover::BranchPopover;
+use crate::commits::CommitPicker;
 use crate::diff::*;
+use crate::diff_view::{DiffView, DiffViewEvent};
+use crate::file_list::{FileList, FileListEvent};
+use crate::settings_modal::SettingsSection;
 use crate::{
     backend::{Backend, Reply},
     client_state::{self, ClientState},
-    settings::{DiffLayout, Settings},
     model::*,
+    settings::{DiffLayout, Settings},
     workspace_state::WorkspaceState,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use std::{
-    collections::HashMap,
-    path::PathBuf,
-};
+use std::{collections::HashMap, path::PathBuf};
 
-mod branch_comparison;
-mod command_palette;
-mod commits;
-mod continuous;
-use commits::CommitPicker;
-mod controls;
-mod diff_view;
-mod file_list;
-mod file_tree;
-mod header;
-mod popover;
-mod settings_modal;
-mod tooltip;
-mod branch_popover;
-mod view;
-mod working_tree;
-use diff_view::{DiffFileStatus, DiffView, DiffViewEvent, DiffViewStatus};
-use file_list::{FileList, FileListEvent};
-use branch_popover::BranchPopover;
 gpui_kit::actions!(
     sift,
     [
@@ -61,10 +44,10 @@ gpui_kit::actions!(
 
 pub fn init(cx: &mut App) {
     bind_shortcuts(cx);
-    tooltip::init(cx);
+    crate::ui::tooltip::init(cx);
 }
 
-fn bind_shortcuts(cx: &mut App) {
+pub(crate) fn bind_shortcuts(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-o", OpenProject, Some("Sift")),
@@ -84,52 +67,52 @@ fn bind_shortcuts(cx: &mut App) {
 }
 
 pub struct Sift {
-    backend: Option<Backend>,
-    workspace: WorkspaceState,
-    data_dir: PathBuf,
-    settings: Settings,
-    settings_open: bool,
-    settings_focus: FocusHandle,
-    settings_section: settings_modal::SettingsSection,
-    sidebar_collapsed: bool,
-    sidebar_focus: FocusHandle,
-    review: Option<Review>,
-    review_snapshot_id: Option<String>,
-    state: ReviewState,
-    file: Option<String>,
-    patch: FilePatch,
-    patches: HashMap<String, FilePatch>,
-    diff: Entity<DiffView>,
-    file_list: Entity<FileList>,
-    commit_picker: CommitPicker,
+    pub(crate) backend: Option<Backend>,
+    pub(crate) workspace: WorkspaceState,
+    pub(crate) data_dir: PathBuf,
+    pub(crate) settings: Settings,
+    pub(crate) settings_open: bool,
+    pub(crate) settings_focus: FocusHandle,
+    pub(crate) settings_section: SettingsSection,
+    pub(crate) sidebar_collapsed: bool,
+    pub(crate) sidebar_focus: FocusHandle,
+    pub(crate) review: Option<Review>,
+    pub(crate) review_snapshot_id: Option<String>,
+    pub(crate) state: ReviewState,
+    pub(crate) file: Option<String>,
+    pub(crate) patch: FilePatch,
+    pub(crate) patches: HashMap<String, FilePatch>,
+    pub(crate) diff: Entity<DiffView>,
+    pub(crate) file_list: Entity<FileList>,
+    pub(crate) commit_picker: CommitPicker,
     /// Pull request details by review key, which stays the same across commit selections.
-    pull_requests: HashMap<String, PullRequest>,
+    pub(crate) pull_requests: HashMap<String, PullRequest>,
     /// Reviews whose last lookup found no PR. They are retried, since a PR may be opened
     /// later or the lookup may have failed, but without a loading placeholder.
-    without_pull_request: std::collections::HashSet<String>,
-    pull_request_loading: bool,
-    revalidate_pull_request: bool,
-    focus: FocusHandle,
-    branch_popover: BranchPopover,
-    command_palette: Option<Entity<gpui_kit::component::command::CommandState>>,
-    command_palette_open: bool,
-    folder_picker_open: bool,
-    loading: bool,
-    patch_loading: bool,
-    submitting: bool,
-    workspace_busy: bool,
-    review_epoch: u64,
-    file_epoch: u64,
-    error: Option<String>,
-    notice: Option<String>,
-    working_tree_poll_inflight: bool,
-    working_tree_refreshing: bool,
-    working_tree_revisions: HashMap<String, String>,
-    _working_tree_poll: Option<Task<()>>,
-    _subscriptions: Vec<Subscription>,
+    pub(crate) without_pull_request: std::collections::HashSet<String>,
+    pub(crate) pull_request_loading: bool,
+    pub(crate) revalidate_pull_request: bool,
+    pub(crate) focus: FocusHandle,
+    pub(crate) branch_popover: BranchPopover,
+    pub(crate) command_palette: Option<Entity<gpui_kit::component::command::CommandState>>,
+    pub(crate) command_palette_open: bool,
+    pub(crate) folder_picker_open: bool,
+    pub(crate) loading: bool,
+    pub(crate) patch_loading: bool,
+    pub(crate) submitting: bool,
+    pub(crate) workspace_busy: bool,
+    pub(crate) review_epoch: u64,
+    pub(crate) file_epoch: u64,
+    pub(crate) error: Option<String>,
+    pub(crate) notice: Option<String>,
+    pub(crate) working_tree_poll_inflight: bool,
+    pub(crate) working_tree_refreshing: bool,
+    pub(crate) working_tree_revisions: HashMap<String, String>,
+    pub(crate) _working_tree_poll: Option<Task<()>>,
+    pub(crate) _subscriptions: Vec<Subscription>,
 }
 
-fn decode<T: DeserializeOwned>(value: Value) -> Result<T, String> {
+pub(crate) fn decode<T: DeserializeOwned>(value: Value) -> Result<T, String> {
     serde_json::from_value(value).map_err(|e| format!("Invalid local service response: {e}"))
 }
 
@@ -233,7 +216,7 @@ impl Sift {
         app
     }
 
-    fn subscribe_to_views(
+    pub(crate) fn subscribe_to_views(
         file_list: &Entity<FileList>,
         diff: &Entity<DiffView>,
         window: &Window,
@@ -255,7 +238,7 @@ impl Sift {
         ]
     }
 
-    fn rpc(
+    pub(crate) fn rpc(
         &mut self,
         method: &'static str,
         params: Value,
@@ -275,7 +258,7 @@ impl Sift {
         );
     }
 
-    fn rpc_quiet(
+    pub(crate) fn rpc_quiet(
         &mut self,
         method: &'static str,
         params: Value,
@@ -303,7 +286,7 @@ impl Sift {
         .detach();
     }
 
-    fn result(&mut self, result: Reply) -> Option<Value> {
+    pub(crate) fn result(&mut self, result: Reply) -> Option<Value> {
         match result {
             Ok(value) => Some(value),
             Err(error) => {
@@ -313,7 +296,7 @@ impl Sift {
         }
     }
 
-    fn load_review(
+    pub(crate) fn load_review(
         &mut self,
         request: ReviewRequest,
         file: Option<String>,
@@ -410,7 +393,7 @@ impl Sift {
         cx.notify();
     }
 
-    fn apply_cached_pull_request(&mut self, review: &mut Review) -> bool {
+    pub(crate) fn apply_cached_pull_request(&mut self, review: &mut Review) -> bool {
         let revalidate = std::mem::take(&mut self.revalidate_pull_request);
         if let Some(pr) = &review.pull_request {
             self.pull_requests.insert(review.key.clone(), pr.clone());
@@ -426,7 +409,7 @@ impl Sift {
         }
     }
 
-    fn load_pull_request(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(crate) fn load_pull_request(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(review) = &self.review else { return };
         let epoch = self.review_epoch;
         let key = review.key.clone();
@@ -464,11 +447,11 @@ impl Sift {
         );
     }
 
-    fn load_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn load_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
         self.jump_file(path, window, cx);
     }
 
-    fn toggle_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.branch_popover.is_open() {
             self.close_branch_popover(window, cx);
         }
@@ -479,7 +462,7 @@ impl Sift {
         cx.notify();
     }
 
-    fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(review) = &self.review {
             self.revalidate_pull_request = true;
             let request = self
@@ -491,7 +474,7 @@ impl Sift {
         }
     }
 
-    fn save_workspace(&mut self) {
+    pub(crate) fn save_workspace(&mut self) {
         let client = ClientState {
             workspace: self.workspace.clone(),
             settings: self.settings.clone(),
@@ -501,7 +484,7 @@ impl Sift {
         }
     }
 
-    fn workspace_action(
+    pub(crate) fn workspace_action(
         &mut self,
         action: Value,
         navigate: bool,
@@ -555,7 +538,7 @@ impl Sift {
         cx.notify();
     }
 
-    fn navigate_file(&mut self, direction: isize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn navigate_file(&mut self, direction: isize, window: &mut Window, cx: &mut Context<Self>) {
         if self.branch_popover.is_open() || self.loading {
             return;
         }
@@ -567,13 +550,13 @@ impl Sift {
         }
     }
 
-    fn mark_viewed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn mark_viewed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(path) = self.file.clone() {
             self.mark_file_viewed(path, window, cx);
         }
     }
 
-    fn pick_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn pick_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.folder_picker_open
             || self.loading
             || self.patch_loading
@@ -623,7 +606,7 @@ impl Sift {
         .detach();
     }
 
-    fn fetch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn fetch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.loading || self.submitting {
             return;
         }
@@ -659,7 +642,7 @@ impl Sift {
 }
 
 impl Sift {
-    fn diff_state(&self, cx: &App) -> Entity<DiffState> {
+    pub(crate) fn diff_state(&self, cx: &App) -> Entity<DiffState> {
         self.diff.read(cx).state().clone()
     }
 }
