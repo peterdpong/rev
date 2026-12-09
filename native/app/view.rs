@@ -2,55 +2,15 @@ use super::*;
 use super::branch_popover::BranchForm;
 use super::controls::*;
 use super::popover::*;
+use super::sidebar::SIDEBAR_WIDTH;
 use crate::theme::*;
 use gpui_kit::{
     assets::IconName,
-    base::{Button as BaseButton, Popover, motion},
-    component::Icon,
+    base::{Popover, motion},
 };
 
-pub(super) const SIDEBAR_WIDTH: f32 = 225.;
-
-fn sidebar_item(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    icon: impl IntoElement,
-) -> BaseButton {
-    let label = label.into();
-    BaseButton::new(id)
-        .h_full()
-        .flex_1()
-        .flex_shrink_1()
-        .min_w_0()
-        .px_2()
-        .justify_start()
-        .gap_2()
-        .rounded(px(CONTROL_RADIUS))
-        .border_1()
-        .border_color(rgba(0x00000000))
-        .focus_visible(|d| d.border_color(rgb(FOCUS)))
-        .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
-        .accessibility_label(label.clone())
-        .child(icon)
-        .child(div().flex_1().min_w_0().truncate().child(label))
-}
-
-fn sidebar_row(id: impl Into<ElementId>, selected: bool) -> Stateful<Div> {
-    row()
-        .id(id)
-        .h(px(LIST_ROW_HEIGHT))
-        .flex_shrink_0()
-        .gap(px(UI_SPACING))
-        .pr(px(UI_SPACING))
-        .rounded(px(CONTROL_RADIUS))
-        .border_1()
-        .border_color(rgba(0x00000000))
-        .when(selected, selected_surface)
-        .hover(move |d| if selected { d } else { d.bg(rgb(HOVER)) })
-}
-
 impl Rev {
-    fn render_branch_popover(
+    pub(super) fn render_branch_popover(
         &self,
         repo: &str,
         project_name: &str,
@@ -95,7 +55,7 @@ impl Rev {
             .trigger(
                 icon_button(
                     SharedString::from(id.clone()),
-                    format!("Open a branch or PR in {project_name}"),
+                    format!("Custom diff or PR in {project_name}"),
                     IconName::Plus,
                 )
                 .debug_selector({
@@ -106,174 +66,6 @@ impl Rev {
 
         animated.render(base, content)
     }
-
-    fn sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let mut projects = column().gap_1();
-
-        for project in self.workspace.projects.clone() {
-            let repo = project.repo.clone();
-            let collapse_repo = repo.clone();
-            let remove_repo = repo.clone();
-            let hover_group = SharedString::from(format!("project-row-{repo}"));
-            let active = self
-                .workspace
-                .active_tab()
-                .is_some_and(|tab| tab.request.repo == repo);
-            let collapsed = project.collapsed;
-
-            let mut group = column().gap(px(2.)).child(
-                sidebar_row(hover_group.clone(), false)
-                    .debug_selector({
-                        let id = hover_group.to_string();
-                        move || id.clone()
-                    })
-                    .group(hover_group.clone())
-                    .child(
-                        sidebar_item(
-                            SharedString::from(format!("project-{repo}")),
-                            project.name.clone(),
-                            FolderIcon {
-                                id: repo.clone().into(),
-                                expanded: !collapsed,
-                            },
-                        )
-                        .font_weight(FontWeight::MEDIUM)
-                        .aria_expanded(!collapsed)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.workspace_action(
-                                json!({ "type": "collapseProject", "repo": collapse_repo, "collapsed": !collapsed }),
-                                false, window, cx,
-                            )
-                        })),
-                    )
-                    .child(
-                        icon_actions()
-                            .invisible()
-                            .group_hover(hover_group, |d| d.visible())
-                            .child(
-                                icon_button(
-                                    SharedString::from(format!("remove-{repo}")),
-                                    format!("Remove {} from sidebar", project.name),
-                                    IconName::Close,
-                                )
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.workspace_action(
-                                        json!({ "type": "removeProject", "repo": remove_repo }),
-                                        active, window, cx,
-                                    )
-                                })),
-                            )
-                            .child(
-                                self.render_branch_popover(&repo, &project.name, window, cx),
-                            ),
-                    ),
-            );
-
-            if !collapsed {
-                for tab in project.tabs {
-                    let working_tree = tab.kind == crate::workspace_state::TabKind::Current;
-                    let id = tab.id.clone();
-                    let close = id.clone();
-                    let active = self.workspace.active_tab_id.as_ref() == Some(&tab.id);
-                    let request = tab.request.clone();
-                    let file = tab.file.clone();
-                    let hover_group = SharedString::from(format!("review-row-{id}"));
-
-                    group = group.child(
-                        sidebar_row(hover_group.clone(), active)
-                            .group(hover_group.clone())
-                            .pl(px(16.))
-                            .child(
-                                sidebar_item(
-                                    SharedString::from(format!("tab-{id}")),
-                                    tab.label.clone(),
-                                    Icon::new(if working_tree {
-                                        IconName::MonitorDot
-                                    } else {
-                                        IconName::GitBranch
-                                    })
-                                    .size(px(14.))
-                                    .flex_shrink_0()
-                                    .text_color(rgb(MUTED)),
-                                )
-                                .aria_selected(active)
-                                .on_click(cx.listener(
-                                    move |this, _, window, cx| {
-                                        this.load_review(request.clone(), file.clone(), window, cx)
-                                    },
-                                )),
-                            )
-                            .when(!working_tree, |row| {
-                                row.child(
-                                    icon_button(
-                                        SharedString::from(format!("close-{id}")),
-                                        format!("Close {}", tab.label),
-                                        IconName::Close,
-                                    )
-                                    .invisible()
-                                    .group_hover(hover_group, |button| button.visible())
-                                    .on_click(cx.listener(
-                                        move |this, _, window, cx| {
-                                            this.workspace_action(
-                                                json!({ "type": "closeTab", "id": close }),
-                                                active,
-                                                window,
-                                                cx,
-                                            )
-                                        },
-                                    )),
-                                )
-                            }),
-                    );
-                }
-            }
-
-            projects = projects.child(group);
-        }
-
-        column()
-            .id("project-sidebar")
-            .track_focus(&self.sidebar_focus)
-            .w(px(SIDEBAR_WIDTH))
-            .h_full()
-            .flex_shrink_0()
-            .bg(rgb(PANEL))
-            .border_r_1()
-            .border_color(rgb(BORDER))
-            .child(
-                row()
-                    .h(px(ICON_BUTTON_SIZE + UI_SPACING * 2.))
-                    .flex_shrink_0()
-                    .pl(px(UI_SPACING + 8.))
-                    .pr(px(UI_SPACING))
-                    .justify_between()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(12.))
-                            .text_color(rgb(MUTED))
-                            .child("Repos"),
-                    )
-                    .child(
-                        icon_button("add-project", "Open repository", IconName::Plus)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.pick_folder(window, cx)),
-                            ),
-                    ),
-            )
-            .child(
-                div()
-                    .id("projects")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .px(px(UI_SPACING))
-                    .pb(px(UI_SPACING))
-                    .child(projects),
-            )
-            .into_any_element()
-    }
-
 }
 
 impl Render for Rev {
@@ -525,10 +317,13 @@ mod tests {
         let file_list = cx.new(|cx| FileList::new(window, cx));
         file_list.update(cx, |list, cx| list.set_review("", &files, window, cx));
         let diff = cx.new(DiffView::new);
-        let subscriptions = Rev::subscribe_to_views(&file_list, &diff, window, cx);
+        let mut subscriptions = Rev::subscribe_to_views(&file_list, &diff, window, cx);
+        let (queue, queue_sub) = super::ReviewQueueState::new(window, cx);
+        subscriptions.push(queue_sub);
         Rev {
             sidebar_collapsed: false,
             sidebar_focus: cx.focus_handle(),
+            queue,
             backend: None,
             workspace: WorkspaceState::default(),
             data_dir: Default::default(),
@@ -602,6 +397,7 @@ mod tests {
                 repo: "/test-repo".into(),
                 name: "test-repo".into(),
                 collapsed: false,
+                last_tab_id: None,
                 tabs: vec![
                     tab("current", TabKind::Current, "Working tree"),
                     tab("feature", TabKind::Branch, "feature-branch"),
@@ -715,6 +511,7 @@ mod tests {
                 repo: "/repo".into(),
                 name: "repo".into(),
                 collapsed: false,
+                last_tab_id: None,
                 tabs: Vec::new(),
             }];
             app
@@ -724,9 +521,6 @@ mod tests {
             cx.executor().advance_clock(MOTION_DURATION);
             draw(cx);
         };
-        draw(cx);
-        let row = cx.debug_bounds("project-row-/repo").unwrap();
-        cx.simulate_mouse_move(row.center(), None, Default::default());
         draw(cx);
         let plus = cx.debug_bounds("add-/repo").unwrap();
         assert!(cx.debug_bounds("review-popover").is_none());
@@ -1405,5 +1199,195 @@ mod tests {
             cx.debug_bounds("pr-description-content").is_none(),
             "unmount after the fade finishes"
         );
+    }
+
+    #[gpui::test]
+    fn review_queue_sidebar_filters_sections_and_shows_hover_cards(cx: &mut TestAppContext) {
+        use crate::model::{
+            LocalBranchItem, LocalQueue, PullRequestQueue, PullRequestQueueItem,
+            PullRequestQueueRole, WorkingTreeQueueItem,
+        };
+        use crate::workspace_state::Project;
+
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::diff::init(cx);
+            crate::theme::init(cx);
+            cx.set_reduce_motion(true);
+        });
+
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut app = fixture(window, cx);
+            app.workspace.projects = vec![Project {
+                repo: "/repo".into(),
+                name: "rev".into(),
+                collapsed: false,
+                last_tab_id: None,
+                tabs: Vec::new(),
+            }];
+            app.queue.local.insert(
+                "/repo".into(),
+                LocalQueue {
+                    repo: "/repo".into(),
+                    default_base: "origin/main".into(),
+                    working_tree: WorkingTreeQueueItem {
+                        branch: "agent/queue".into(),
+                        sha: "1234567890abcdef".into(),
+                        changed_files: 2,
+                        staged_files: 1,
+                        unstaged_files: 1,
+                        untracked_files: 0,
+                        dirty: true,
+                    },
+                    branches: vec![
+                        LocalBranchItem {
+                            name: "main".into(),
+                            ref_name: "refs/heads/main".into(),
+                            sha: "0000000000000000".into(),
+                            is_default: true,
+                            ahead: 0,
+                            ..Default::default()
+                        },
+                        LocalBranchItem {
+                            name: "agent/queue".into(),
+                            ref_name: "refs/heads/agent/queue".into(),
+                            sha: "1234567890abcdef".into(),
+                            current: true,
+                            ahead: 3,
+                            subject: "Build sidebar queue".into(),
+                            author: "Agent".into(),
+                            updated_at: "2026-06-15T11:00:00Z".into(),
+                            ..Default::default()
+                        },
+                    ],
+                },
+            );
+            app.queue.pull_requests.insert(
+                "/repo".into(),
+                PullRequestQueue {
+                    repo: "/repo".into(),
+                    items: vec![
+                        PullRequestQueueItem {
+                            number: 42,
+                            title: "Add review queue sidebar".into(),
+                            body: "Shows PRs and local branches.".into(),
+                            url: "https://github.com/org/rev/pull/42".into(),
+                            author: "me".into(),
+                            state: "OPEN".into(),
+                            is_draft: false,
+                            head_ref_name: "agent/queue".into(),
+                            base_ref_name: "main".into(),
+                            updated_at: "2026-06-15T11:30:00Z".into(),
+                            additions: 120,
+                            deletions: 15,
+                            changed_files: 5,
+                            review_decision: Some("REVIEW_REQUIRED".into()),
+                            role: PullRequestQueueRole::Authored,
+                        },
+                        PullRequestQueueItem {
+                            number: 55,
+                            title: "Fix parser edge case".into(),
+                            body: String::new(),
+                            url: "https://github.com/org/rev/pull/55".into(),
+                            author: "teammate".into(),
+                            state: "OPEN".into(),
+                            is_draft: false,
+                            head_ref_name: "fix/parser".into(),
+                            base_ref_name: "main".into(),
+                            updated_at: "2026-06-15T10:00:00Z".into(),
+                            additions: 10,
+                            deletions: 2,
+                            changed_files: 1,
+                            review_decision: None,
+                            role: PullRequestQueueRole::ReviewRequested,
+                        },
+                    ],
+                    unavailable_reason: None,
+                },
+            );
+            app
+        });
+
+        draw(cx);
+        assert!(cx.debug_bounds("repo-switcher-trigger").is_some());
+        assert!(cx.debug_bounds("queue-working-tree-row").is_some());
+        let pr42 = cx.debug_bounds("queue-pr-row-42").unwrap();
+        assert!(cx.debug_bounds("queue-pr-row-55").is_some());
+        assert!(cx.debug_bounds("queue-branch-row-0").is_some());
+        // Default branch with 0 commits ahead is hidden.
+        assert!(cx.debug_bounds("queue-branch-row-1").is_none());
+
+        // Hovering a PR row opens its rich metadata hover card to the right of the sidebar.
+        cx.simulate_mouse_move(pr42.center(), None, Default::default());
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(250));
+        draw(cx);
+        draw(cx);
+        let card = cx.debug_bounds("queue-pr-/repo-42-card").unwrap();
+        assert!(
+            card.left() >= pr42.right(),
+            "hover card opens to the right of the sidebar row: {pr42:?}, {card:?}"
+        );
+
+        // Filtering narrows the PR list live.
+        cx.update(|window, cx| {
+            view.update(cx, |app, cx| {
+                app.queue
+                    .filter_input
+                    .update(cx, |input, cx| input.set_value("parser", window, cx));
+            });
+        });
+        draw(cx);
+        assert!(cx.debug_bounds("queue-pr-row-42").is_none());
+        assert!(cx.debug_bounds("queue-pr-row-55").is_some());
+        assert!(cx.debug_bounds("queue-branch-row-0").is_none());
+    }
+
+    #[gpui::test]
+    fn repo_switcher_opens_and_lists_projects(cx: &mut TestAppContext) {
+        use crate::workspace_state::Project;
+
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::diff::init(cx);
+            crate::theme::init(cx);
+            cx.set_reduce_motion(true);
+        });
+
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            let mut app = fixture(window, cx);
+            app.workspace.projects = vec![
+                Project {
+                    repo: "/first".into(),
+                    name: "first".into(),
+                    collapsed: false,
+                    last_tab_id: None,
+                    tabs: Vec::new(),
+                },
+                Project {
+                    repo: "/second".into(),
+                    name: "second".into(),
+                    collapsed: false,
+                    last_tab_id: None,
+                    tabs: Vec::new(),
+                },
+            ];
+            app
+        });
+
+        draw(cx);
+        let trigger = cx.debug_bounds("repo-switcher-trigger").unwrap();
+        assert!(cx.debug_bounds("repo-switcher-menu").is_none());
+
+        cx.simulate_click(trigger.center(), Default::default());
+        draw(cx);
+        draw(cx);
+        assert!(cx.update(|_, cx| view.read(cx).queue.repo_switcher_open));
+        let menu = cx.debug_bounds("repo-switcher-menu").unwrap();
+        assert!(menu.top() >= trigger.bottom());
+
+        cx.simulate_click(gpui_kit::point(px(900.), px(500.)), Default::default());
+        draw(cx);
+        assert!(cx.update(|_, cx| !view.read(cx).queue.repo_switcher_open));
     }
 }

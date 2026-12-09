@@ -72,3 +72,60 @@ export type PullRequest = {
   comparisonBaseRefName?: string;
   updatedAt: string;
 };
+
+export type WorkingTreeQueueItem = {
+  branch: string;
+  sha: string;
+  changedFiles: number;
+  stagedFiles: number;
+  unstagedFiles: number;
+  untrackedFiles: number;
+  dirty: boolean;
+};
+
+export type LocalBranchItem = {
+  name: string;
+  ref: string;
+  sha: string;
+  current: boolean;
+  isDefault: boolean;
+  ahead: number;
+  behind: number;
+  subject: string;
+  author: string;
+  updatedAt: string;
+  upstream?: string;
+};
+
+export type LocalQueue = {
+  repo: string;
+  defaultBase: string;
+  workingTree: WorkingTreeQueueItem;
+  branches: LocalBranchItem[];
+};
+
+export type PullRequestQueueRole = 'authored' | 'reviewRequested' | 'both';
+
+export type PullRequestQueueItem = {
+  number: number;
+  title: string;
+  body: string;
+  url: string;
+  author: string;
+  state: string;
+  isDraft: boolean;
+  headRefName: string;
+  baseRefName: string;
+  updatedAt: string;
+  additions: number;
+  deletions: number;
+  changedFiles: number;
+  reviewDecision?: string;
+  role: PullRequestQueueRole;
+};
+
+export type PullRequestQueue = {
+  repo: string;
+  items: PullRequestQueueItem[];
+  unavailableReason?: string;
+};

@@ -9,6 +9,8 @@ import {
   listCommits,
   listBranches,
   checkouts,
+  listLocalQueue,
+  listPullRequestQueue,
 } from './git';
 import { readReviewState, updateReviewState } from './review-state';
 import { ReviewCache } from './review-cache';
@@ -17,7 +19,9 @@ import type {
   Checkout,
   CommitPage,
   FilePatch,
+  LocalQueue,
   PullRequest,
+  PullRequestQueue,
   Review,
   ReviewPatch,
   ReviewRequest,
@@ -28,6 +32,8 @@ type HostParams = {
   init: void;
   checkouts: { repos: string[] };
   workingTrees: { repos: string[]; activeRepo?: string };
+  localQueue: { repo: string };
+  pullRequestQueue: { repo: string };
   workingReview: { repo: string; path?: string };
   branches: { repo: string; localOnly?: boolean };
   commits: { review: ReviewRequest; offset?: number };
@@ -56,6 +62,8 @@ type HostResults = {
   init: { initial: ReviewRequest | undefined };
   checkouts: (Checkout | null)[];
   workingTrees: (WorkingTreeState | null)[];
+  localQueue: LocalQueue;
+  pullRequestQueue: PullRequestQueue;
   workingReview: {
     review: Review;
     snapshotId: string;
@@ -86,6 +94,8 @@ type HostCall =
   | [method: 'init'];
 
 const REPO_METHODS: ReadonlySet<string> = new Set<HostMethod>([
+  'localQueue',
+  'pullRequestQueue',
   'review',
   'workingReview',
   'pullRequest',
@@ -140,6 +150,12 @@ export class HostService {
         break;
       case 'workingTrees':
         result = await workingTrees(p.repos, p.activeRepo);
+        break;
+      case 'localQueue':
+        result = await listLocalQueue(p.repo);
+        break;
+      case 'pullRequestQueue':
+        result = await listPullRequestQueue(p.repo);
         break;
       case 'workingReview': {
         const review = await inspect({
