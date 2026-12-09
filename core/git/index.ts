@@ -13,6 +13,12 @@ export type {
   CommitPage,
   CommitDetails,
   PullRequest,
+  WorkingTreeQueueItem,
+  LocalBranchItem,
+  LocalQueue,
+  PullRequestQueueRole,
+  PullRequestQueueItem,
+  PullRequestQueue,
 } from './types';
 export {
   runCommandText,
@@ -53,3 +59,4 @@ export {
   refreshPR,
   lookupPullRequest,
 } from './pull-requests';
+export { listLocalQueue, listPullRequestQueue } from './queue';
