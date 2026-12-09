@@ -75,8 +75,14 @@ impl Sift {
     }
 
     pub(super) fn settings_button(&self, cx: &mut Context<Self>) -> BaseButton {
-        icon_button("open-settings", "Settings", IconName::Settings)
-            .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx)))
+        shortcut_icon_button(
+            "open-settings",
+            "Settings",
+            IconName::Settings,
+            &OpenSettings,
+            "Sift",
+        )
+        .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx)))
     }
 
     pub(super) fn settings_modal(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

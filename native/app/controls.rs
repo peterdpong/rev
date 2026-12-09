@@ -267,6 +267,21 @@ pub(super) fn icon_button(
     icon: IconName,
 ) -> BaseButton {
     let label = label.into();
+    icon_button_base(id, label.clone(), icon).with_tooltip(label)
+}
+
+pub(super) fn shortcut_icon_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    icon: IconName,
+    action: &dyn Action,
+    context: &'static str,
+) -> BaseButton {
+    let label = label.into();
+    icon_button_base(id, label.clone(), icon).with_shortcut_tooltip(label, action, context)
+}
+
+fn icon_button_base(id: impl Into<ElementId>, label: SharedString, icon: IconName) -> BaseButton {
     BaseButton::new(id)
         .size(px(HEADER_PILL_HEIGHT))
         .flex_shrink_0()
@@ -278,8 +293,7 @@ pub(super) fn icon_button(
         .focus_visible(|d| d.border_color(rgb(palette().focus)))
         .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
         .child(Icon::new(icon).size(px(PILL_ICON_SIZE)))
-        .accessibility_label(label.clone())
-        .with_tooltip(label.clone())
+        .accessibility_label(label)
 }
 
 pub(super) fn pill_button(
@@ -310,6 +324,25 @@ pub(super) fn icon_pill_button(
     icon: IconName,
 ) -> BaseButton {
     let label = label.into();
+    icon_pill_button_base(id, label.clone(), icon).with_tooltip(label)
+}
+
+pub(super) fn shortcut_icon_pill_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    icon: IconName,
+    action: &dyn Action,
+    context: &'static str,
+) -> BaseButton {
+    let label = label.into();
+    icon_pill_button_base(id, label.clone(), icon).with_shortcut_tooltip(label, action, context)
+}
+
+fn icon_pill_button_base(
+    id: impl Into<ElementId>,
+    label: SharedString,
+    icon: IconName,
+) -> BaseButton {
     pill(BaseButton::new(id))
         .size(px(HEADER_PILL_HEIGHT))
         .px_0()
@@ -322,8 +355,7 @@ pub(super) fn icon_pill_button(
         .focus_visible(|d| d.border_color(rgb(palette().focus)))
         .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
         .child(Icon::new(icon).size(px(PILL_ICON_SIZE)))
-        .accessibility_label(label.clone())
-        .with_tooltip(label.clone())
+        .accessibility_label(label)
 }
 
 const PILL_RESIZE: std::time::Duration = std::time::Duration::from_millis(180);
