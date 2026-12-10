@@ -1530,7 +1530,9 @@ mod tests {
 
     #[gpui::test]
     fn connections_section_lists_tool_status(cx: &mut TestAppContext) {
-        use crate::app::connections::{ConnectionState, ConnectionStatus};
+        use crate::app::connections::{
+            ConnectionSignInSession, ConnectionState, ConnectionStatus,
+        };
         use crate::app::controls::HEADER_PILL_HEIGHT;
         use crate::app::settings_modal::SettingsSection;
 
@@ -1550,17 +1552,26 @@ mod tests {
         let general_modal = cx.debug_bounds("settings-modal").unwrap();
         let general_heading = cx.debug_bounds("settings-section-heading").unwrap();
 
+        let base_status = ConnectionStatus {
+            id: "gh".into(),
+            name: "GitHub CLI".into(),
+            description: "Pull request details".into(),
+            state: ConnectionState::Missing,
+            source: None,
+            version: None,
+            latest_version: Some("2.106.1".into()),
+            update_available: false,
+            can_install: true,
+            can_update: false,
+            can_sign_in: false,
+            account: None,
+            detail: Some("Install it with brew install gh.".into()),
+        };
+
+        // Missing -> shows Install CTA and aligns heading with General.
         cx.update(|_, cx| {
             view.update(cx, |app, cx| {
-                app.connections.statuses = Some(Ok(vec![ConnectionStatus {
-                    id: "gh".into(),
-                    name: "GitHub CLI".into(),
-                    description: "Pull request details".into(),
-                    state: ConnectionState::SignedOut,
-                    version: Some("2.62.0".into()),
-                    account: None,
-                    detail: Some("Run gh auth login in a terminal.".into()),
-                }]));
+                app.connections.statuses = Some(Ok(vec![base_status.clone()]));
                 app.settings_section = SettingsSection::Connections;
                 cx.notify();
             })
@@ -1582,5 +1593,63 @@ mod tests {
         assert_eq!(refresh.size.width, px(HEADER_PILL_HEIGHT));
         assert_eq!(refresh.size.height, px(HEADER_PILL_HEIGHT));
         assert!(cx.debug_bounds("connection-gh").is_some());
+        assert!(cx.debug_bounds("install-gh").is_some());
+        assert!(cx.debug_bounds("update-gh").is_none());
+        assert!(cx.debug_bounds("signin-gh").is_none());
+
+        // Signed out -> shows Sign in CTA; active sign-in replaces CTA with device-code card.
+        cx.update(|_, cx| {
+            view.update(cx, |app, cx| {
+                app.connections.statuses = Some(Ok(vec![ConnectionStatus {
+                    state: ConnectionState::SignedOut,
+                    version: Some("2.106.1".into()),
+                    can_install: false,
+                    can_sign_in: true,
+                    ..base_status.clone()
+                }]));
+                cx.notify();
+            })
+        });
+        draw(cx);
+        assert!(cx.debug_bounds("signin-gh").is_some());
+        assert!(cx.debug_bounds("signin-card-gh").is_none());
+
+        cx.update(|_, cx| {
+            view.update(cx, |app, cx| {
+                app.connections.sign_in = Some(ConnectionSignInSession {
+                    session_id: "sess-1".into(),
+                    id: "gh".into(),
+                    code: "ABCD-1234".into(),
+                    url: "https://github.com/login/device".into(),
+                });
+                cx.notify();
+            })
+        });
+        draw(cx);
+        assert!(cx.debug_bounds("signin-gh").is_none());
+        assert!(cx.debug_bounds("signin-card-gh").is_some());
+
+        // Ready with newer version -> shows Update CTA.
+        cx.update(|_, cx| {
+            view.update(cx, |app, cx| {
+                app.connections.sign_in = None;
+                app.connections.statuses = Some(Ok(vec![ConnectionStatus {
+                    state: ConnectionState::Ready,
+                    version: Some("2.62.0".into()),
+                    latest_version: Some("2.106.1".into()),
+                    update_available: true,
+                    can_install: false,
+                    can_update: true,
+                    can_sign_in: false,
+                    account: Some("octocat".into()),
+                    ..base_status
+                }]));
+                cx.notify();
+            })
+        });
+        draw(cx);
+        assert!(cx.debug_bounds("update-gh").is_some());
+        assert!(cx.debug_bounds("install-gh").is_none());
+        assert!(cx.debug_bounds("signin-gh").is_none());
     }
 }

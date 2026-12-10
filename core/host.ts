@@ -12,7 +12,14 @@ import {
 } from './git';
 import { readReviewState, updateReviewState } from './review-state';
 import { ReviewCache } from './review-cache';
-import { checkConnections, type ConnectionStatus } from './connections';
+import {
+  checkConnections,
+  ConnectionSignInManager,
+  installConnection,
+  updateConnection,
+  type ConnectionSignInSession,
+  type ConnectionStatus,
+} from './connections';
 import { workingTrees, type WorkingTreeState } from './git/worktree';
 import type {
   Checkout,
@@ -51,7 +58,12 @@ type HostParams = {
   };
   fetch: { repo: string; review?: ReviewRequest };
   pr: { repo: string; value: string; base?: string };
-  connections: void;
+  connections: { refresh?: boolean } | undefined;
+  connectionInstall: { id: string };
+  connectionUpdate: { id: string };
+  connectionSignInStart: { id: string };
+  connectionSignInWait: { sessionId: string };
+  connectionSignInCancel: { sessionId: string };
 };
 
 type HostResults = {
@@ -80,6 +92,11 @@ type HostResults = {
   fetch: { request: ReviewRequest } | true;
   pr: ReviewRequest;
   connections: ConnectionStatus[];
+  connectionInstall: ConnectionStatus[];
+  connectionUpdate: ConnectionStatus[];
+  connectionSignInStart: ConnectionSignInSession;
+  connectionSignInWait: ConnectionStatus[];
+  connectionSignInCancel: boolean;
 };
 
 type HostMethod = keyof HostParams;
@@ -87,7 +104,7 @@ type HostMethod = keyof HostParams;
 type HostCall =
   | { [M in HostMethod]: [method: M, params: HostParams[M]] }[HostMethod]
   | [method: 'init']
-  | [method: 'connections'];
+  | [method: 'connections', params?: HostParams['connections']];
 
 const REPO_METHODS: ReadonlySet<string> = new Set<HostMethod>([
   'review',
@@ -115,9 +132,13 @@ function repoOf(params: unknown): unknown {
 export class HostService {
   private closed = false;
   private reviewCache = new ReviewCache();
+  private signIns = new ConnectionSignInManager();
   constructor(readonly initial?: ReviewRequest) {}
   call(method: 'init'): Promise<HostResults['init']>;
-  call(method: 'connections'): Promise<HostResults['connections']>;
+  call(
+    method: 'connections',
+    params?: HostParams['connections'],
+  ): Promise<HostResults['connections']>;
   call<M extends HostMethod>(
     method: M,
     params: HostParams[M],
@@ -260,7 +281,22 @@ export class HostService {
         result = await importPR(p.repo, p.value, p.base);
         break;
       case 'connections':
-        result = await checkConnections();
+        result = await checkConnections(undefined, p ?? undefined);
+        break;
+      case 'connectionInstall':
+        result = await installConnection(p.id);
+        break;
+      case 'connectionUpdate':
+        result = await updateConnection(p.id);
+        break;
+      case 'connectionSignInStart':
+        result = await this.signIns.start(p.id);
+        break;
+      case 'connectionSignInWait':
+        result = await this.signIns.wait(p.sessionId);
+        break;
+      case 'connectionSignInCancel':
+        result = this.signIns.cancel(p.sessionId);
         break;
       default:
         throw new Error('Unknown action.');
@@ -271,5 +307,6 @@ export class HostService {
   close() {
     this.closed = true;
     this.reviewCache.clear();
+    this.signIns.close();
   }
 }
