@@ -78,7 +78,7 @@ impl Sift {
     ) {
         self.settings_section = section;
         if section == SettingsSection::Connections && self.connections.statuses.is_none() {
-            self.check_connections(window, cx);
+            self.check_connections(false, window, cx);
         }
         cx.notify();
     }

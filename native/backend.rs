@@ -63,8 +63,11 @@ pub fn node_binary() -> PathBuf {
 
 /// Build the backend's PATH so it can find commands such as Git and Node.
 pub fn host_path() -> std::ffi::OsString {
-    // Search bundled tools and the selected Node installation first.
-    let mut paths = vec![resource_dir()];
+    // Search bundled tools, Sift-managed CLI installs, and the selected Node installation first.
+    let mut paths = vec![
+        resource_dir(),
+        crate::client_state::data_dir().join("bin"),
+    ];
     if let Some(parent) = node_binary().parent().filter(|p| !p.as_os_str().is_empty()) {
         paths.push(parent.to_path_buf());
     }
