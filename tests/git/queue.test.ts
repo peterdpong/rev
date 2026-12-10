@@ -252,3 +252,67 @@ if (args.includes('--author')) {
     /Pass a repository folder/,
   );
 });
+
+test('pullRequestQueue uses canonical repo URL from gh repo view for renamed repositories', async (t) => {
+  const root = await realpath(
+    await mkdtemp(path.join(tmpdir(), 'rev-prq-url-')),
+  );
+  t.after(() => rm(root, { recursive: true, force: true }));
+
+  const repo = path.join(root, 'repo');
+  const bin = path.join(root, 'bin');
+  const callsFile = path.join(root, 'calls.jsonl');
+  await mkdir(repo);
+  await mkdir(bin);
+
+  await runGitText(repo, ['init', '-b', 'main']);
+  await runGitText(repo, ['config', 'user.name', 'Rev Test']);
+  await runGitText(repo, ['config', 'user.email', 'test@example.invalid']);
+  await runGitText(repo, ['commit', '--allow-empty', '-m', 'Initial']);
+
+  await writeFile(
+    path.join(bin, 'gh'),
+    `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(callsFile)}, JSON.stringify(args) + '\\n');
+if (args[0] === 'repo' && args[1] === 'view') {
+  process.stdout.write(JSON.stringify({ url: 'https://github.com/org/canonical-repo' }));
+  process.exit(0);
+}
+if (args.includes('--author') && args.includes('https://github.com/org/canonical-repo')) {
+  process.stdout.write(JSON.stringify([{
+    number: 60,
+    title: 'Renamed repo PR',
+    body: '',
+    url: 'https://github.com/org/canonical-repo/pull/60',
+    author: { login: 'me' },
+    state: 'OPEN',
+    isDraft: true,
+    headRefName: 'feature',
+    baseRefName: 'main',
+    updatedAt: '2026-01-05T10:00:00Z',
+    additions: 5,
+    deletions: 1,
+    changedFiles: 1,
+    reviewDecision: '',
+  }]));
+  process.exit(0);
+}
+process.stdout.write('[]');
+`,
+    { mode: 0o755 },
+  );
+
+  const previousPath = process.env.PATH;
+  process.env.PATH = `${bin}${path.delimiter}${previousPath || ''}`;
+  t.after(() => {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+  });
+
+  const queue = await listPullRequestQueue(repo);
+  assert.equal(queue.items.length, 1);
+  assert.equal(queue.items[0].number, 60);
+  assert.equal(queue.items[0].role, 'authored');
+});

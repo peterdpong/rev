@@ -16,6 +16,45 @@ const PR_QUEUE_TIMEOUT_MS = 10_000;
 const PR_QUEUE_FIELDS =
   'number,title,body,author,state,isDraft,headRefName,baseRefName,updatedAt,url,additions,deletions,changedFiles,reviewDecision';
 
+const canonicalRepoCache = new Map<string, string>();
+
+/**
+ * Resolve the canonical GitHub repository URL via `gh repo view`.
+ * GitHub's PR search API (used by `gh pr list --author` and `--search`) does
+ * not reliably follow repository renames when a local remote still points to
+ * the old repository name.
+ */
+async function resolveCanonicalRepo(cwd: string): Promise<string | undefined> {
+  const cached = canonicalRepoCache.get(cwd);
+  if (cached) {
+    return cached;
+  }
+
+  try {
+    const output = (
+      await runCommand('gh', ['repo', 'view', '--json', 'url'], {
+        cwd,
+        timeout: PR_QUEUE_TIMEOUT_MS,
+      })
+    ).toString('utf8');
+    const parsed: unknown = JSON.parse(output);
+    const url =
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'url' in parsed &&
+      typeof parsed.url === 'string' &&
+      /^https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+$/.test(parsed.url.trim())
+        ? parsed.url.trim()
+        : undefined;
+    if (url) {
+      canonicalRepoCache.set(cwd, url);
+    }
+    return url;
+  } catch {
+    return undefined;
+  }
+}
+
 function shortDefaultBranchName(
   base: string,
   remotes: string[],
@@ -288,6 +327,7 @@ function formatGhUnavailableReason(error: unknown): string {
 
 async function queryPullRequests(
   cwd: string,
+  canonicalRepo: string | undefined,
   extraArgs: string[],
   role: 'authored' | 'reviewRequested',
 ): Promise<PullRequestQueueItem[]> {
@@ -297,6 +337,7 @@ async function queryPullRequests(
       [
         'pr',
         'list',
+        ...(canonicalRepo ? ['--repo', canonicalRepo] : []),
         '--state',
         'open',
         '--limit',
@@ -319,11 +360,13 @@ export async function listPullRequestQueue(
   repo: string,
 ): Promise<PullRequestQueue> {
   const root = await rootOf(repo);
+  const canonicalRepo = await resolveCanonicalRepo(root);
 
   const [authoredResult, requestedResult] = await Promise.allSettled([
-    queryPullRequests(root, ['--author', '@me'], 'authored'),
+    queryPullRequests(root, canonicalRepo, ['--author', '@me'], 'authored'),
     queryPullRequests(
       root,
+      canonicalRepo,
       ['--search', 'review-requested:@me'],
       'reviewRequested',
     ),
