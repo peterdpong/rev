@@ -85,6 +85,25 @@ test('blocks edits against another checkout and against unseen dirty changes', a
   );
 });
 
+test('rejects stale selection while queuing a working-tree comment', async (t) => {
+  const r = { ...(await fixture(t)), mode: 'working' as const };
+  const review = await inspect(r);
+  const old = await filePatch(review, 'app.ts');
+  await writeFile(path.join(r.repo, 'app.ts'), 'changed\n');
+  await assert.rejects(
+    addComment(await inspect(r), selection, 'Fix', old.digest),
+    /changed since you selected/,
+  );
+});
+
+test('comments on lines outside the diff are rejected', async (t) => {
+  const review = await inspect(await fixture(t));
+  await assert.rejects(
+    addComment(review, { ...selection, start: 999, end: 1000 }, 'No such line'),
+    /not present/,
+  );
+});
+
 test('a general question includes actual patches, not only filenames', async (t) => {
   const r = await fixture(t);
   const prepared = await preparePrompt({
