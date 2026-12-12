@@ -1,4 +1,12 @@
-import type { AgentApproval, AgentEvent, Provider } from '../types';
+export type Provider = string;
+
+export type AgentEvent = {
+  kind: 'message' | 'activity' | 'error';
+  text: string;
+  id?: string;
+};
+
+export type AgentApproval = { id: string; title: string; detail: string };
 
 export const CLIENT_INFO = {
   name: 'sift',

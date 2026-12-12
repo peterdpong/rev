@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline';
-import type { AgentEvent } from '../types';
+import type { AgentEvent } from './types';
 import { processLifetime, spawnProvider } from './process';
 
 export type JsonPrimitive = string | number | boolean | null;

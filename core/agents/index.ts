@@ -1,5 +1,4 @@
-import type { Provider } from '../types';
-import type { ProviderAdapter, ProviderInfo } from './types';
+import type { Provider, ProviderAdapter, ProviderInfo } from './types';
 import { resolveExecutable } from './executable';
 
 const choiceList = new Intl.ListFormat('en', { type: 'disjunction' });

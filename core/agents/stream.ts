@@ -1,5 +1,4 @@
-import type { AgentEvent } from '../types';
-import { MAX_EVENT_TEXT_LENGTH } from './types';
+import { MAX_EVENT_TEXT_LENGTH, type AgentEvent } from './types';
 
 export function createMessageStream(
   emit: (event: AgentEvent) => void,

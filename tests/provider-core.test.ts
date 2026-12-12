@@ -11,19 +11,19 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AgentEvent } from '../core/types';
-import { resolveExecutable } from '../core/providers/executable';
+import { resolveExecutable } from '../core/agents/executable';
 import {
   createProviderRegistry,
   formatProviderChoice,
-} from '../core/providers/index';
+} from '../core/agents/index';
 import {
   checkWritablePaths,
   extractFilePaths,
   writablePath,
-} from '../core/providers/paths';
-import { StdioRpc } from '../core/providers/rpc';
-import { createMessageStream } from '../core/providers/stream';
-import type { ProviderAdapter } from '../core/providers/types';
+} from '../core/agents/paths';
+import { StdioRpc } from '../core/agents/rpc';
+import { createMessageStream } from '../core/agents/stream';
+import type { ProviderAdapter } from '../core/agents/types';
 
 test('writablePath keeps edits inside the checkout and rejects symlinks and .git', async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), 'sift-paths-'));
