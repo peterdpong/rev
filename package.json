@@ -10,8 +10,7 @@
     "build:host": "tsc --noEmit && node scripts/build.mjs",
     "start": "npm run build:host && cargo run --bin sift --",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "agent:example": "node --import tsx scripts/agent-example.ts"
+    "format:check": "prettier --check ."
   },
   "engines": {
     "node": ">=22"

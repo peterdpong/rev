@@ -49,7 +49,6 @@ export function createProviderRegistry<Id extends string>(
   }
 
   return {
-    list,
     providerAdapter,
     executable,
     providers,
@@ -58,7 +57,6 @@ export function createProviderRegistry<Id extends string>(
 
 const registry = createProviderRegistry<Provider>([]);
 
-export const providerList = registry.list;
 export const providerAdapter = registry.providerAdapter;
 export const executable = registry.executable;
 export const providers = registry.providers;
