@@ -3,8 +3,6 @@ import { rootOf } from '../core/git';
 import {
   executable,
   formatProviderChoice,
-  isProvider,
-  providerAdapter,
   providerList,
 } from '../core/providers';
 
@@ -22,12 +20,12 @@ async function main() {
   if (!values.repo || !question) {
     throw new Error('Pass --repo <folder> and a question.');
   }
-  const provider = values.agent || providerList[0]?.id;
-  if (!isProvider(provider)) {
+  const adapter = values.agent
+    ? providerList.find((item) => item.id === values.agent)
+    : providerList[0];
+  if (!adapter) {
     throw new Error(
-      formatProviderChoice(
-        providerList.map((adapter) => `--agent ${adapter.id}`),
-      ),
+      formatProviderChoice(providerList.map((item) => `--agent ${item.id}`)),
     );
   }
   const controller = new AbortController();
@@ -36,8 +34,8 @@ async function main() {
   const timer = setTimeout(abort, 120_000);
   const messages = new Map<string, string>();
   try {
-    await providerAdapter(provider).run({
-      executable: await executable(provider),
+    await adapter.run({
+      executable: await executable(adapter.id),
       cwd: await rootOf(values.repo),
       mode: 'ask',
       prompt: `Answer only. Do not edit files, commit, push, or switch branches.\nHuman question: ${question}`,

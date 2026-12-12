@@ -155,8 +155,7 @@ test('createProviderRegistry exposes metadata, validates IDs, and formats choice
   };
 
   const registry = createProviderRegistry([alpha, beta]);
-  assert.equal(registry.isProvider('alpha'), true);
-  assert.equal(registry.isProvider('unknown'), false);
+  assert.equal(registry.providerAdapter('alpha'), alpha);
   assert.throws(
     () => registry.providerAdapter('unknown' as any),
     /Choose Alpha or Beta\./,

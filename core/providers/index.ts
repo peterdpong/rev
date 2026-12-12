@@ -20,10 +20,6 @@ export function createProviderRegistry<Id extends string>(
   const invalidMessage = () =>
     formatProviderChoice(list.map((adapter) => adapter.label));
 
-  function isProvider(value: unknown): value is Id {
-    return typeof value === 'string' && map.has(value);
-  }
-
   function providerAdapter(id: Id): ProviderAdapter<Id> {
     const adapter = map.get(id);
     if (!adapter) {
@@ -54,7 +50,6 @@ export function createProviderRegistry<Id extends string>(
 
   return {
     list,
-    isProvider,
     providerAdapter,
     executable,
     providers,
@@ -64,7 +59,6 @@ export function createProviderRegistry<Id extends string>(
 const registry = createProviderRegistry<Provider>([]);
 
 export const providerList = registry.list;
-export const isProvider = registry.isProvider;
 export const providerAdapter = registry.providerAdapter;
 export const executable = registry.executable;
 export const providers = registry.providers;
