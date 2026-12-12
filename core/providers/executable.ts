@@ -11,10 +11,7 @@ export type ExecutableSpec = Pick<
 
 export async function resolveExecutable(spec: ExecutableSpec) {
   const envKey = spec.id.toUpperCase();
-  const override =
-    process.env[`SIFT_${envKey}_PATH`] ||
-    process.env[`REV_${envKey}_PATH`] ||
-    process.env[`REVUE_${envKey}_PATH`];
+  const override = process.env[`SIFT_${envKey}_PATH`];
   const dirs = [
     ...(process.env.PATH || '').split(path.delimiter),
     path.join(homedir(), '.local/bin'),

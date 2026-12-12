@@ -101,6 +101,20 @@ test('resolveExecutable checks overrides, extraSearchDirs, and formats provider-
   };
   assert.equal(await resolveExecutable(spec), path.resolve(bin));
 
+  const overrideBin = path.join(dir, 'override-agent');
+  await writeFile(overrideBin, '#!/bin/sh\nexit 0\n');
+  await chmod(overrideBin, 0o755);
+  const prevOverride = process.env.SIFT_FAKE_PATH;
+  process.env.SIFT_FAKE_PATH = overrideBin;
+  t.after(() => {
+    if (prevOverride === undefined) {
+      delete process.env.SIFT_FAKE_PATH;
+    } else {
+      process.env.SIFT_FAKE_PATH = prevOverride;
+    }
+  });
+  assert.equal(await resolveExecutable(spec), path.resolve(overrideBin));
+
   const missingSpec = {
     id: 'missing',
     label: 'Missing Agent',
@@ -147,6 +161,9 @@ test('createProviderRegistry exposes metadata, validates IDs, and formats choice
     () => registry.providerAdapter('unknown' as any),
     /Choose Alpha or Beta\./,
   );
+  assert.equal(formatProviderChoice([]), 'No agent providers are configured.');
+  assert.equal(formatProviderChoice(['A']), 'Choose A.');
+  assert.equal(formatProviderChoice(['A', 'B']), 'Choose A or B.');
   assert.equal(formatProviderChoice(['A', 'B', 'C']), 'Choose A, B, or C.');
 
   const list = await registry.providers();

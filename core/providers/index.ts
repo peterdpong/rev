@@ -2,17 +2,13 @@ import type { Provider } from '../types';
 import type { ProviderAdapter, ProviderInfo } from './types';
 import { resolveExecutable } from './executable';
 
+const choiceList = new Intl.ListFormat('en', { type: 'disjunction' });
+
 export function formatProviderChoice(labels: readonly string[]): string {
   if (labels.length === 0) {
     return 'No agent providers are configured.';
   }
-  if (labels.length === 1) {
-    return `Choose ${labels[0]}.`;
-  }
-  if (labels.length === 2) {
-    return `Choose ${labels[0]} or ${labels[1]}.`;
-  }
-  return `Choose ${labels.slice(0, -1).join(', ')}, or ${labels[labels.length - 1]}.`;
+  return `Choose ${choiceList.format(labels)}.`;
 }
 
 export function createProviderRegistry<Id extends string>(
