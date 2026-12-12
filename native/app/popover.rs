@@ -8,9 +8,9 @@ use gpui_kit::*;
 
 const POPOVER_RISE: f32 = 6.;
 pub(super) const POPOVER_ITEM_GAP: f32 = 2.;
-pub(super) const DROPDOWN_PADDING: f32 = 2.;
-pub(super) const DROPDOWN_ITEM_RADIUS: f32 = CONTROL_RADIUS - DROPDOWN_PADDING - 1.;
-pub(super) const DROPDOWN_ITEM_PADDING: f32 = HEADER_PILL_PADDING - DROPDOWN_PADDING - 1.;
+pub(super) const DROPDOWN_PADDING: f32 = 4.;
+pub(super) const DROPDOWN_ITEM_RADIUS: f32 = CONTROL_RADIUS - 2.;
+pub(super) const DROPDOWN_ITEM_PADDING: f32 = 6.;
 
 pub(super) fn popover_surface() -> Div {
     column()

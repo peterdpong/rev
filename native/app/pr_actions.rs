@@ -226,7 +226,7 @@ impl Sift {
                     row()
                         .p(px(DROPDOWN_PADDING))
                         .justify_end()
-                        .gap(px(POPOVER_ITEM_GAP))
+                        .gap(px(DROPDOWN_PADDING))
                         .child(
                             pill_button("cancel-merge", "Cancel", None)
                                 .debug_selector(|| "cancel-merge".into())

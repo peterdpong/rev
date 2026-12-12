@@ -132,18 +132,15 @@ impl Sift {
                                 ]
                                 .into_iter()
                                 .map(|(section, label)| {
-                                    menu_item(
-                                        ("settings-section", section as usize),
-                                        self.settings_section == section,
-                                    )
-                                    .rounded(px(CONTROL_RADIUS))
-                                    .px(px(CONTROL_PADDING))
-                                    .child(label)
-                                    .on_click(cx.listener(
-                                        move |this, _, _, cx| {
+                                    let selected = self.settings_section == section;
+                                    menu_item(("settings-section", section as usize), selected)
+                                        .rounded(px(CONTROL_RADIUS))
+                                        .px(px(CONTROL_PADDING))
+                                        .when(selected, selected_surface)
+                                        .child(label)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
                                             this.show_settings_section(section, cx)
-                                        },
-                                    ))
+                                        }))
                                 }),
                             ),
                     )

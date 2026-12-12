@@ -356,6 +356,7 @@ impl Sift {
                     div()
                         .px(px(DROPDOWN_PADDING))
                         .pt(px(DROPDOWN_PADDING))
+                        .pb(px(DROPDOWN_PADDING - POPOVER_ITEM_GAP))
                         .child(
                             uniform_list(
                                 "commit-list",
