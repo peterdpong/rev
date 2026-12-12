@@ -116,10 +116,12 @@ impl Sift {
                     .items_start()
                     .gap_0()
                     .child(
-                        popover_menu_section()
+                        column()
                             .w(px(SETTINGS_NAV_WIDTH))
                             .flex_shrink_0()
                             .self_stretch()
+                            .p(px(UI_SPACING))
+                            .gap(px(POPOVER_ITEM_GAP))
                             .bg(rgb(palette().panel))
                             .border_r_1()
                             .border_color(rgb(palette().border))
@@ -134,6 +136,8 @@ impl Sift {
                                         ("settings-section", section as usize),
                                         self.settings_section == section,
                                     )
+                                    .rounded(px(CONTROL_RADIUS))
+                                    .px(px(CONTROL_PADDING))
                                     .child(label)
                                     .on_click(cx.listener(
                                         move |this, _, _, cx| {

@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 use serde::Deserialize;
 
-const PR_MENU_WIDTH: f32 = 260.;
+const PR_MENU_WIDTH: f32 = 220.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -203,55 +203,62 @@ impl Sift {
     ) -> AnyElement {
         let actions = &self.pr_actions;
         let busy = actions.busy;
-        let surface = popover_surface()
+        let surface = dropdown_surface()
             .id("pr-actions-menu")
             .debug_selector(|| "pr-actions-menu".into())
             .w(px(PR_MENU_WIDTH));
 
         if let Some(method) = actions.confirm {
             return surface
-                .child(div().p(px(POPOVER_PADDING)).child(format!(
-                    "{} #{} into {}?",
-                    method.confirm_label(),
-                    pr.number,
-                    pr.base_ref_name
-                )))
                 .child(
-                    popover_footer().child(
-                        row()
-                            .justify_end()
-                            .gap(px(UI_SPACING))
-                            .child(
-                                pill_button("cancel-merge", "Cancel", None)
-                                    .debug_selector(|| "cancel-merge".into())
-                                    .disabled(busy)
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.confirm_merge(None, cx)),
-                                    ),
-                            )
-                            .child(
-                                pill_button(
-                                    "confirm-merge",
-                                    if busy {
-                                        "Merging…"
-                                    } else {
-                                        method.confirm_label()
-                                    },
-                                    None,
-                                )
-                                .debug_selector(|| "confirm-merge".into())
+                    div()
+                        .px(px(HEADER_PILL_PADDING))
+                        .py(px(8.))
+                        .child(format!(
+                            "{} #{} into {}?",
+                            method.confirm_label(),
+                            pr.number,
+                            pr.base_ref_name
+                        )),
+                )
+                .child(popover_divider())
+                .child(
+                    row()
+                        .p(px(DROPDOWN_PADDING))
+                        .justify_end()
+                        .gap(px(POPOVER_ITEM_GAP))
+                        .child(
+                            pill_button("cancel-merge", "Cancel", None)
+                                .debug_selector(|| "cancel-merge".into())
+                                .rounded(px(DROPDOWN_ITEM_RADIUS))
                                 .disabled(busy)
-                                .on_click(cx.listener(
-                                    move |this, _, window, cx| {
-                                        this.run_pr_action(
-                                            json!({ "type": "merge", "method": method.key() }),
-                                            window,
-                                            cx,
-                                        )
-                                    },
-                                )),
-                            ),
-                    ),
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.confirm_merge(None, cx)),
+                                ),
+                        )
+                        .child(
+                            pill_button(
+                                "confirm-merge",
+                                if busy {
+                                    "Merging…"
+                                } else {
+                                    method.confirm_label()
+                                },
+                                None,
+                            )
+                            .debug_selector(|| "confirm-merge".into())
+                            .rounded(px(DROPDOWN_ITEM_RADIUS))
+                            .disabled(busy)
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| {
+                                    this.run_pr_action(
+                                        json!({ "type": "merge", "method": method.key() }),
+                                        window,
+                                        cx,
+                                    )
+                                },
+                            )),
+                        ),
                 )
                 .into_any_element();
         }
@@ -302,7 +309,7 @@ fn pr_menu_item(id: impl Into<SharedString>, icon: IconName, label: &'static str
         .accessibility_label(label)
         .child(
             Icon::new(icon)
-                .size(px(14.))
+                .size(px(PILL_ICON_SIZE))
                 .flex_shrink_0()
                 .text_color(rgb(palette().muted)),
         )

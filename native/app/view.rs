@@ -1398,17 +1398,17 @@ mod tests {
         assert!(menu.top() >= pill.bottom());
         assert_eq!(
             all_commits.size.height,
-            px(super::LIST_ROW_HEIGHT),
-            "single-line dropdown rows match the list row height"
+            px(super::HEADER_PILL_HEIGHT),
+            "single-line dropdown rows match pill button height"
         );
         assert_eq!(
             all_commits.left() - menu.left(),
-            px(crate::theme::UI_SPACING + 1.),
-            "inset menu items by the shared spacing plus border"
+            px(crate::app::popover::DROPDOWN_PADDING + 1.),
+            "inset menu items by the dropdown padding plus border"
         );
         assert_eq!(
             menu.right() - all_commits.right(),
-            px(crate::theme::UI_SPACING + 1.),
+            px(crate::app::popover::DROPDOWN_PADDING + 1.),
             "inset menu items symmetrically on the right"
         );
 
@@ -1598,17 +1598,17 @@ mod tests {
             .expect("pr draft toggle");
         assert_eq!(
             draft.size.height,
-            px(super::LIST_ROW_HEIGHT),
-            "PR menu rows match the shared list row height"
+            px(super::HEADER_PILL_HEIGHT),
+            "PR menu rows match pill button height"
         );
         assert_eq!(
             draft.left() - menu.left(),
-            px(crate::theme::UI_SPACING + 1.),
-            "inset PR menu rows by the shared spacing plus border"
+            px(crate::app::popover::DROPDOWN_PADDING + 1.),
+            "inset PR menu rows by the dropdown padding plus border"
         );
         assert_eq!(
             menu.right() - draft.right(),
-            px(crate::theme::UI_SPACING + 1.),
+            px(crate::app::popover::DROPDOWN_PADDING + 1.),
             "inset PR menu rows symmetrically on the right"
         );
 

@@ -7,7 +7,7 @@ pub const UI_SPACING: f32 = 5.5;
 pub const CONTROL_HEIGHT: f32 = 28.;
 pub const CONTROL_RADIUS: f32 = 6.;
 pub const CONTROL_PADDING: f32 = 10.;
-pub const CHOICE_ROW_HEIGHT: f32 = 40.;
+pub const CHOICE_ROW_HEIGHT: f32 = 36.;
 pub const POPOVER_RADIUS: f32 = 8.;
 pub const POPOVER_PADDING: f32 = UI_SPACING * 2.;
 

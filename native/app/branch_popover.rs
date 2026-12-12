@@ -320,7 +320,7 @@ impl Sift {
                     .accessibility_label(format!("Open local branch {branch}"))
                     .child(
                         Icon::new(IconName::GitBranch)
-                            .size(px(14.))
+                            .size(px(PILL_ICON_SIZE))
                             .flex_shrink_0()
                             .text_color(rgb(palette().muted)),
                     )
@@ -344,13 +344,14 @@ impl Sift {
             choices = choices.child(popover_status("No local branches yet."));
         }
         let mut manual = column()
-            .p(px(POPOVER_PADDING))
+            .px(px(HEADER_PILL_PADDING))
+            .py(px(8.))
             .gap(px(UI_SPACING))
             .child(popover_section_heading("Manual diff"))
             .child(
                 row()
                     .items_start()
-                    .gap(px(POPOVER_PADDING))
+                    .gap(px(HEADER_PILL_PADDING))
                     .child(self.form_field(
                         &form.base_input,
                         "base-input",
@@ -372,8 +373,12 @@ impl Sift {
         let body = column()
             .child(
                 column()
-                    .pt(px(POPOVER_PADDING))
-                    .child(popover_section_heading("Branches").px(px(POPOVER_PADDING)))
+                    .pt(px(8.))
+                    .child(
+                        popover_section_heading("Branches")
+                            .px(px(HEADER_PILL_PADDING))
+                            .pb(px(2.)),
+                    )
                     .child(
                         div()
                             .id("branch-options")
@@ -397,7 +402,7 @@ impl Sift {
             );
         }
         let max_height = (window.viewport_size().height - px(80.)).max(px(220.));
-        popover_surface()
+        dropdown_surface()
             .id("review-popover")
             .debug_selector(|| "review-popover".into())
             .when(interactive, |d| {

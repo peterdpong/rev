@@ -1,3 +1,4 @@
+use super::popover::{DROPDOWN_ITEM_PADDING, DROPDOWN_ITEM_RADIUS};
 use super::tooltip::TooltipExt as _;
 use crate::theme::*;
 use gpui_kit::prelude::*;
@@ -245,18 +246,18 @@ fn menu_row_button(id: impl Into<ElementId>, selected: bool) -> BaseButton {
         .w_full()
         .flex_shrink_0()
         .min_w_0()
-        .px(px(CONTROL_PADDING))
-        .gap(px(UI_SPACING))
+        .px(px(DROPDOWN_ITEM_PADDING))
+        .gap(px(6.))
         .justify_start()
         .text_left()
         .text_size(px(12.))
         .line_height(px(HEADER_PILL_LINE_HEIGHT))
         .text_color(rgb(palette().text))
-        .rounded(px(CONTROL_RADIUS))
+        .rounded(px(DROPDOWN_ITEM_RADIUS))
         .border_1()
         .border_color(rgba(0x00000000))
         .when(selected, selected_surface)
-        .hover(move |d| if selected { d } else { d.bg(rgb(palette().hover)) })
+        .hover(move |d| if selected { d } else { pill_hover(d) })
         .focus_visible(|d| d.border_color(rgb(palette().focus)))
         .styles(|styles| styles.disabled(|d| d.opacity(0.5)))
         .aria_selected(selected)
@@ -264,7 +265,7 @@ fn menu_row_button(id: impl Into<ElementId>, selected: bool) -> BaseButton {
 
 /// Single-line option row in dropdown menus and popover sidebars.
 pub(super) fn menu_item(id: impl Into<ElementId>, selected: bool) -> BaseButton {
-    menu_row_button(id, selected).h(px(LIST_ROW_HEIGHT))
+    menu_row_button(id, selected).h(px(HEADER_PILL_HEIGHT))
 }
 
 /// Two-line option row in dropdown pickers.

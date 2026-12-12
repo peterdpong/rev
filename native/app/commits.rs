@@ -4,7 +4,7 @@ use super::*;
 use crate::theme::*;
 use gpui_kit::base::Popover;
 
-const MENU_WIDTH: f32 = 420.;
+const MENU_WIDTH: f32 = 360.;
 const MAX_PILL_WIDTH: f32 = 280.;
 const MENU_VISIBLE_ROWS: usize = 8;
 const MENU_ROW_HEIGHT: f32 = CHOICE_ROW_HEIGHT + POPOVER_ITEM_GAP;
@@ -322,7 +322,7 @@ impl Sift {
         let total = (all && review.request.mode.as_deref() != Some("working"))
             .then_some(review.commit_count)
             .filter(|count| *count > 0);
-        popover_surface()
+        dropdown_surface()
             .id("commit-menu")
             .debug_selector(|| "commit-menu".into())
             .w(px(MENU_WIDTH))
@@ -354,9 +354,8 @@ impl Sift {
             .when(!picker.commits.is_empty(), |body| {
                 body.child(
                     div()
-                        .px(px(UI_SPACING))
-                        .pt(px(UI_SPACING))
-                        .pb(px(UI_SPACING - POPOVER_ITEM_GAP))
+                        .px(px(DROPDOWN_PADDING))
+                        .pt(px(DROPDOWN_PADDING))
                         .child(
                             uniform_list(
                                 "commit-list",
@@ -392,6 +391,7 @@ impl Sift {
                     popover_menu_section().child(
                         pill_button("older-commits", "Load older commits", None)
                             .w_full()
+                            .rounded(px(DROPDOWN_ITEM_RADIUS))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.load_more_commits(window, cx)
                             })),

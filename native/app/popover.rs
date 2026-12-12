@@ -8,6 +8,9 @@ use gpui_kit::*;
 
 const POPOVER_RISE: f32 = 6.;
 pub(super) const POPOVER_ITEM_GAP: f32 = 2.;
+pub(super) const DROPDOWN_PADDING: f32 = 2.;
+pub(super) const DROPDOWN_ITEM_RADIUS: f32 = CONTROL_RADIUS - DROPDOWN_PADDING - 1.;
+pub(super) const DROPDOWN_ITEM_PADDING: f32 = HEADER_PILL_PADDING - DROPDOWN_PADDING - 1.;
 
 pub(super) fn popover_surface() -> Div {
     column()
@@ -20,6 +23,10 @@ pub(super) fn popover_surface() -> Div {
         .line_height(px(HEADER_PILL_LINE_HEIGHT))
         .text_color(rgb(palette().text))
         .shadow_lg()
+}
+
+pub(super) fn dropdown_surface() -> Div {
+    popover_surface().rounded(px(CONTROL_RADIUS))
 }
 
 pub(super) fn popover_header() -> Div {
@@ -50,7 +57,7 @@ pub(super) fn popover_divider() -> Div {
 }
 
 pub(super) fn popover_menu_section() -> Div {
-    column().p(px(UI_SPACING)).gap(px(POPOVER_ITEM_GAP))
+    column().p(px(DROPDOWN_PADDING)).gap(px(POPOVER_ITEM_GAP))
 }
 
 pub(super) fn popover_section_heading(label: impl Into<SharedString>) -> Div {
@@ -64,20 +71,23 @@ pub(super) fn popover_section_heading(label: impl Into<SharedString>) -> Div {
 
 pub(super) fn popover_status(message: impl Into<SharedString>) -> Div {
     div()
-        .px(px(CONTROL_PADDING))
-        .py(px(UI_SPACING))
+        .px(px(DROPDOWN_ITEM_PADDING + 1.))
+        .py(px(3.))
         .text_color(rgb(palette().muted))
         .child(message.into())
 }
 
 pub(super) fn menu_check_slot(selected: bool) -> Div {
-    div().size(px(14.)).flex_shrink_0().when(selected, |d| {
-        d.child(
-            Icon::new(IconName::Check)
-                .size(px(14.))
-                .text_color(rgb(palette().text)),
-        )
-    })
+    div()
+        .size(px(PILL_ICON_SIZE))
+        .flex_shrink_0()
+        .when(selected, |d| {
+            d.child(
+                Icon::new(IconName::Check)
+                    .size(px(PILL_ICON_SIZE))
+                    .text_color(rgb(palette().text)),
+            )
+        })
 }
 
 pub(super) fn choice_item_body(
