@@ -2,6 +2,10 @@ import { createInterface } from 'node:readline';
 import type { AgentEvent } from '../types';
 import { processLifetime, spawnProvider } from './process';
 
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonValue = JsonPrimitive | JsonObject | readonly JsonValue[];
+export type JsonObject = { readonly [key: string]: JsonValue | undefined };
+
 export type RpcMessage = {
   jsonrpc?: '2.0';
   id?: number | string;
@@ -139,7 +143,7 @@ export class StdioRpc {
     this.child.stdin.write(JSON.stringify(payload) + '\n');
   }
 
-  reply(id: number | string | undefined, result: unknown) {
+  reply(id: number | string | undefined, result: JsonValue) {
     if (id === undefined) {
       return;
     }
@@ -199,7 +203,7 @@ export class StdioRpc {
 
   request(
     method: string,
-    params: unknown,
+    params: JsonObject,
     timeoutMs = this.defaultTimeoutMs,
   ): Promise<any> {
     if (this.failure) {

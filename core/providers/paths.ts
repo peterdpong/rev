@@ -1,7 +1,7 @@
 import { realpath, lstat } from 'node:fs/promises';
 import path from 'node:path';
 
-export async function writablePath(cwd: string, file: unknown) {
+export async function writablePath(cwd: string, file?: string) {
   if (typeof file !== 'string' || !file) {
     return false;
   }
@@ -13,18 +13,13 @@ export async function writablePath(cwd: string, file: unknown) {
   if (relative.split(path.sep).includes('.git')) {
     return false;
   }
-  for (;;) {
+  let actual: string | null = null;
+  while (actual === null) {
     try {
-      const actual = await realpath(current);
-      const rel = path.relative(root, actual);
-      return (
-        rel !== '..' &&
-        !rel.startsWith('..' + path.sep) &&
-        !path.isAbsolute(rel) &&
-        !rel.split(path.sep).includes('.git')
-      );
+      actual = await realpath(current);
     } catch (error: any) {
-      if (error.code !== 'ENOENT' || path.dirname(current) === current) {
+      const parent = path.dirname(current);
+      if (error.code !== 'ENOENT' || parent === current) {
         return false;
       }
       try {
@@ -36,10 +31,32 @@ export async function writablePath(cwd: string, file: unknown) {
           return false;
         }
       }
-      current = path.dirname(current);
+      current = parent;
     }
   }
+  const rel = path.relative(root, actual);
+  return (
+    rel !== '..' &&
+    !rel.startsWith('..' + path.sep) &&
+    !path.isAbsolute(rel) &&
+    !rel.split(path.sep).includes('.git')
+  );
 }
+
+export type FilePathLocation = { path?: string };
+
+export type FilePathInput = {
+  file_path?: string;
+  filePath?: string;
+  path?: string;
+  target_file?: string;
+  targetFile?: string;
+  destination?: string;
+  grantRoot?: string;
+  paths?: readonly string[];
+  changes?: readonly FilePathLocation[];
+  files?: ReadonlyArray<string | FilePathLocation>;
+};
 
 const PATH_KEYS = [
   'file_path',
@@ -52,11 +69,11 @@ const PATH_KEYS = [
 ] as const;
 
 export function extractFilePaths(
-  input: unknown,
-  locations?: ReadonlyArray<{ path?: unknown }>,
+  input?: FilePathInput | null,
+  locations?: readonly FilePathLocation[],
 ): string[] {
   const found: string[] = [];
-  const push = (value: unknown) => {
+  const push = (value?: string) => {
     if (typeof value === 'string' && value) {
       found.push(value);
     }
@@ -67,28 +84,27 @@ export function extractFilePaths(
     }
   }
   if (input && typeof input === 'object') {
-    const record = input as Record<string, unknown>;
     for (const key of PATH_KEYS) {
-      push(record[key]);
+      push(input[key]);
     }
-    if (Array.isArray(record.paths)) {
-      for (const entry of record.paths) {
+    if (Array.isArray(input.paths)) {
+      for (const entry of input.paths) {
         push(entry);
       }
     }
-    if (Array.isArray(record.changes)) {
-      for (const change of record.changes) {
+    if (Array.isArray(input.changes)) {
+      for (const change of input.changes) {
         if (change && typeof change === 'object') {
-          push((change as Record<string, unknown>).path);
+          push(change.path);
         }
       }
     }
-    if (Array.isArray(record.files)) {
-      for (const file of record.files) {
+    if (Array.isArray(input.files)) {
+      for (const file of input.files) {
         if (typeof file === 'string') {
           push(file);
         } else if (file && typeof file === 'object') {
-          push((file as Record<string, unknown>).path);
+          push(file.path);
         }
       }
     }
