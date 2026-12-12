@@ -1,5 +1,6 @@
 import type { Provider, ProviderAdapter, ProviderInfo } from './types';
 import { resolveExecutable } from './executable';
+import { codex } from './codex';
 
 const choiceList = new Intl.ListFormat('en', { type: 'disjunction' });
 
@@ -54,7 +55,7 @@ export function createProviderRegistry<Id extends string>(
   };
 }
 
-const registry = createProviderRegistry<Provider>([]);
+const registry = createProviderRegistry<Provider>([codex]);
 
 export const providerAdapter = registry.providerAdapter;
 export const executable = registry.executable;
