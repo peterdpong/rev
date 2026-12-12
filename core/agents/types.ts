@@ -1,4 +1,4 @@
-export type Provider = string;
+export type Provider = 'codex';
 
 export type AgentEvent = {
   kind: 'message' | 'activity' | 'error';
