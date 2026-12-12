@@ -96,6 +96,7 @@ async function runCodex(turn: ProviderTurn) {
       return;
     }
 
+    // Server-initiated JSON-RPC requests carry an id and block Codex until Sift replies.
     if (message.id !== undefined) {
       const requestAllowed =
         turn.mode === 'apply' &&
@@ -129,6 +130,7 @@ async function runCodex(turn: ProviderTurn) {
       }
     }
 
+    // One-way JSON-RPC notifications have no id; ignore unrelated or unhandled events.
     const eventTurnId = params.turn?.id || params.turnId;
     if (
       !turnId ||
