@@ -3,6 +3,7 @@ import type { ProviderAdapter, ProviderInfo } from './types';
 import { resolveExecutable } from './executable';
 import { codex } from './codex';
 import { claude } from './claude';
+import { antigravity } from './antigravity';
 
 export function formatProviderChoice(labels: readonly string[]): string {
   if (labels.length === 0) {
@@ -67,7 +68,7 @@ export function createProviderRegistry<Id extends string>(
   };
 }
 
-const registry = createProviderRegistry<Provider>([codex, claude]);
+const registry = createProviderRegistry<Provider>([codex, claude, antigravity]);
 
 export const providerList = registry.list;
 export const isProvider = registry.isProvider;
