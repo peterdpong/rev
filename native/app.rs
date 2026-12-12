@@ -15,6 +15,7 @@ use std::{
     path::PathBuf,
 };
 
+mod agent_panel;
 mod agents;
 mod branch_comparison;
 mod command_palette;
@@ -56,7 +57,9 @@ gpui_kit::actions!(
         OpenPullRequest,
         CloseTab,
         CopyFilePath,
-        OpenSettings
+        OpenSettings,
+        AskAgent,
+        ToggleAgentPanel
     ]
 );
 
@@ -81,6 +84,8 @@ fn bind_shortcuts(cx: &mut App) {
         KeyBinding::new("escape", ClosePopover, Some("Sift")),
         KeyBinding::new("cmd-enter", Submit, Some("SiftPopover > Input")),
         KeyBinding::new("escape", ClosePopover, Some("SiftPopover > Input")),
+        KeyBinding::new("cmd-enter", Submit, Some("SiftComposer > Input")),
+        KeyBinding::new("escape", ClosePopover, Some("SiftComposer > Input")),
     ]);
 }
 
@@ -183,7 +188,7 @@ impl Sift {
             patches: HashMap::new(),
             diff,
             file_list,
-            agents: agents::Agents::default(),
+            agents: agents::Agents::new(window, cx),
             commit_picker: CommitPicker::default(),
             pull_requests: HashMap::new(),
             without_pull_request: Default::default(),
@@ -262,6 +267,10 @@ impl Sift {
                 match event {
                     DiffViewEvent::ToggleViewed(path) => this.mark_file_viewed(path.clone(), window, cx),
                     DiffViewEvent::VisibleFileChanged(path) => this.set_active_file(path.clone(), cx),
+                    DiffViewEvent::AddAnnotation(range) => this.open_line_composer(range, window, cx),
+                    DiffViewEvent::AskAboutFile(path) => {
+                        this.open_composer(Selection::file(path.clone()), window, cx)
+                    }
                 }
             }),
         ]
@@ -337,6 +346,7 @@ impl Sift {
         }
 
         let request = request.for_tab();
+        self.close_composer(window, cx);
         self.loading = true;
         self.patch_loading = false;
         self.error = None;
