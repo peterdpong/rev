@@ -1,6 +1,6 @@
 import type { ReviewRequest } from './git/types';
 
-export type Provider = 'codex' | 'claude';
+export type Provider = 'codex' | 'claude' | 'antigravity';
 
 export type Selection = {
   scope?: 'lines' | 'file' | 'review';
